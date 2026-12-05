@@ -14,8 +14,15 @@ bunx wrangler login
 
 ## 2. Create your Cloudflare resources
 
-Every deployment owns its D1 database and R2 bucket. Create yours and keep the
-returned ids:
+Every deployment owns its D1 database and R2 bucket. The interactive setup
+creates or selects them, writes the gitignored configs, applies migrations and
+writes the initial identity:
+
+```bash
+bun run setup:remote
+```
+
+Or do it by hand:
 
 ```bash
 bunx wrangler d1 create my-site-db

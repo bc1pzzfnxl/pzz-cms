@@ -18,6 +18,7 @@
     "dev:cms": "bun scripts/dev-cms.ts",
     "admin:prod": "bun scripts/dev-cms.ts --remote",
     "setup": "bun scripts/dev-local.ts --setup-only",
+    "setup:remote": "bun scripts/setup-remote.ts",
     "doctor": "bun scripts/doctor.ts",
     "upgrade": "bun scripts/upgrade.ts --check",
     "build": "bun run build:site",
