@@ -24,6 +24,8 @@ a deployable public site and a local-only admin (bun workspaces). Read
 
 ```bash
 bun install
+bun run setup          # local D1/R2 + content import, no Cloudflare
+bun run setup:remote   # Cloudflare resources, local configs, migrations, identity
 bun run dev            # site + admin, local D1/R2, no Cloudflare
 bun run dev:site       # site only, Astro HMR
 bun run dev:cms        # local admin only
