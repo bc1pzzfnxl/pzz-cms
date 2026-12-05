@@ -24,10 +24,14 @@ a deployable public site and a local-only admin (bun workspaces). Read
 
 ```bash
 bun install
-bun run dev            # public site, local D1
-bun run dev:cms        # admin against production D1/R2 (wrangler dev --remote)
+bun run dev            # site + admin, local D1/R2, no Cloudflare
+bun run dev:site       # site only, Astro HMR
+bun run dev:cms        # local admin only
+bun run admin:prod     # admin against production content (explicit)
 bun run fonts          # regenerate the font subsets from current content
 bun run build:site     # the only deployable build
+bun run deploy:dry     # deploy checks + build, no upload
+bun run deploy         # guarded site deploy + verify
 bun run build:cms      # admin build, verification only
 bun run check          # Biome + typecheck (both apps) + Vitest
 bunx wrangler <cmd>    # one-shot wrangler commands (d1, r2, migrations, deploy)

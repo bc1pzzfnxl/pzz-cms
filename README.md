@@ -127,7 +127,7 @@ Step-by-step, from an empty Cloudflare account to a live blog: [`docs/getting-st
 | `bun run check`                      | Biome + typecheck (both apps) + Vitest                     |
 | `bun run e2e`                        | Playwright end-to-end (workers booted)                     |
 | `bun run fonts`                      | Regenerate the committed font subsets from current content |
-| `bun run deploy`                     | `fonts` + `build:site` + `wrangler deploy` (site only)     |
+| `bun run deploy`                     | Guarded site deploy: checks, fonts, build, deploy, verify  |
 | `bun run migrate ../your-blog/files` | Import an existing Markdown blog into D1                   |
 | `bun run parity <old> <new>`         | Compare two sitemaps, URL by URL                           |
 | `bun run content:sync`               | Mirror D1 text content into `content/`                     |
@@ -138,10 +138,15 @@ Step-by-step, from an empty Cloudflare account to a live blog: [`docs/getting-st
 ## Deployment
 
 ```bash
-bun run deploy         # build:site then wrangler deploy --config apps/site/wrangler.jsonc
+bun run deploy         # guarded: checks, fonts, build, deploy, verify
+bun run deploy:dry     # same checks and build, no upload
 ```
 
-Fill `apps/site/wrangler.jsonc` with your own D1 database id and R2 bucket before the first deploy; never commit real ids. A deployment repository keeps its own gitignored copy, and only ever receives `apps/site` and `packages/core` — see [`docs/deployment.md`](./docs/deployment.md).
+Put the real D1 id and R2 bucket in a gitignored `apps/site/wrangler.local.jsonc`
+(and the same for the CMS). `deploy` refuses placeholder ids, the template
+Worker name, `example.com` canonicals, and pending remote migrations before
+uploading anything. It reads the canonical URL from `/admin/site/` and verifies
+that URL after the deploy. See [`docs/adr/0018-guarded-deploy.md`](./docs/adr/0018-guarded-deploy.md).
 
 Workers Builds users: set the build command to `bun run build:site` and the `BUN_VERSION` variable to `latest`.
 

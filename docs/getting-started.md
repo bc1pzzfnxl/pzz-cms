@@ -37,8 +37,13 @@ bunx wrangler d1 migrations apply my-site-db --remote
 ## 4. Deploy the public site
 
 ```bash
-bun run deploy    # build:site && wrangler deploy
+bun run deploy:dry   # checks + build, nothing uploaded
+bun run deploy       # guarded deploy + verify
 ```
+
+`deploy` refuses placeholder ids, `example.com` canonicals and pending remote
+migrations before uploading. It reads the canonical URL from `/admin/site/` and
+verifies it after the deploy.
 
 Or use Cloudflare Workers Builds: build command `bun run build:site`, build
 variable `BUN_VERSION=latest`. The site goes live, empty of articles. A custom
