@@ -1,0 +1,264 @@
+---
+import { env } from "cloudflare:workers";
+import { createContent } from "@pzz-cms/core";
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+
+const content = createContent(env.DB);
+const site = await content.getSite();
+---
+
+<AdminLayout title="Site identity">
+    <div class="mb-7 flex flex-wrap items-end justify-between gap-3">
+        <div>
+            <h1 class="text-[24px] font-semibold tracking-tight">Site identity</h1>
+            <p class="mt-1 max-w-[680px] text-sm text-muted-foreground">
+                Name, canonical URL, author, logo and social profiles. The public site reads this
+                at every request: a save is live immediately, without a deploy.
+            </p>
+        </div>
+        <div class="flex gap-2">
+            <button type="button" class="btn btn-ghost" data-site-reset>Reset to defaults</button>
+            <button type="button" class="btn btn-primary" data-site-save>Save</button>
+        </div>
+    </div>
+
+    <form class="grid grid-cols-[1fr_340px] items-start gap-4" data-site-form>
+        <div class="space-y-4">
+            <div class="card space-y-4 p-6">
+                <div class="text-[15px] font-medium">Identity</div>
+                <div>
+                    <label class="field-label" for="site-name">Site name</label>
+                    <input id="site-name" data-testid="site-name" class="input" value={site.name} required />
+                </div>
+                <div>
+                    <label class="field-label" for="site-tagline">Tagline</label>
+                    <input
+                        id="site-tagline"
+                        data-testid="site-tagline"
+                        class="input"
+                        value={site.tagline}
+                    />
+                </div>
+                <div>
+                    <label class="field-label" for="site-description">Default description</label>
+                    <textarea
+                        id="site-description"
+                        data-testid="site-description"
+                        class="input"
+                        rows="3"
+                    >{site.description}</textarea>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="field-label" for="site-url">Canonical URL</label>
+                        <input
+                            id="site-url"
+                            data-testid="site-url"
+                            class="input font-mono"
+                            value={site.url}
+                            required
+                        />
+                        <p class="mt-1 text-xs text-muted-foreground">
+                            Origin only, e.g. https://example.com. Changing it updates canonicals,
+                            sitemap and feeds immediately.
+                        </p>
+                    </div>
+                    <div>
+                        <label class="field-label" for="site-locale">Locale</label>
+                        <input
+                            id="site-locale"
+                            data-testid="site-locale"
+                            class="input font-mono"
+                            value={site.locale}
+                        />
+                        <p class="mt-1 text-xs text-muted-foreground">
+                            BCP 47, e.g. fr or fr-FR. It does not translate existing content.
+                        </p>
+                    </div>
+                </div>
+                <div>
+                    <label class="field-label" for="site-email">Contact email</label>
+                    <input
+                        id="site-email"
+                        data-testid="site-email"
+                        class="input"
+                        type="email"
+                        value={site.contactEmail}
+                        placeholder="Optional, shown in the footer"
+                    />
+                </div>
+            </div>
+
+            <div class="card space-y-4 p-6">
+                <div class="text-[15px] font-medium">Author</div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="field-label" for="author-name">Name</label>
+                        <input
+                            id="author-name"
+                            data-testid="author-name"
+                            class="input"
+                            value={site.author.name}
+                            required
+                        />
+                    </div>
+                    <div>
+                        <label class="field-label" for="author-url">Profile URL</label>
+                        <input
+                            id="author-url"
+                            data-testid="author-url"
+                            class="input font-mono"
+                            value={site.author.url}
+                            required
+                        />
+                    </div>
+                </div>
+                <div>
+                    <label class="field-label" for="author-bio">Bio</label>
+                    <textarea id="author-bio" data-testid="author-bio" class="input" rows="3"
+                        >{site.author.bio}</textarea
+                    >
+                </div>
+                <div>
+                    <label class="field-label" for="author-same-as">Social profiles (one URL per line)</label>
+                    <textarea
+                        id="author-same-as"
+                        data-testid="author-same-as"
+                        class="input font-mono"
+                        rows="3">{site.author.sameAs.join("\n")}</textarea
+                    >
+                </div>
+            </div>
+
+            <div class="card space-y-4 p-6">
+                <div class="text-[15px] font-medium">Logo and default cover</div>
+                <div>
+                    <label class="field-label" for="site-logo">Logo</label>
+                    <input
+                        id="site-logo"
+                        data-testid="site-logo"
+                        class="input font-mono"
+                        value={site.logo}
+                    />
+                    <p class="mt-1 text-xs text-muted-foreground">
+                        Absolute URL or a path starting with /. Used by JSON-LD.
+                    </p>
+                </div>
+                <div>
+                    <label class="field-label" for="site-cover">Default cover</label>
+                    <input
+                        id="site-cover"
+                        data-testid="site-cover"
+                        class="input font-mono"
+                        value={site.defaultCover}
+                    />
+                </div>
+            </div>
+        </div>
+
+        <aside class="card sticky top-24 p-5">
+            <div class="text-[12px] uppercase tracking-wide text-muted-foreground">Preview</div>
+            <div class="mt-3 border-b pb-3">
+                <div class="truncate text-[15px] font-medium" data-preview-name>{site.name}</div>
+                <div class="truncate text-xs text-muted-foreground" data-preview-tagline>
+                    {site.tagline}
+                </div>
+            </div>
+            <div class="mt-3 space-y-2 text-[13px]">
+                <div class="truncate font-mono text-xs text-[#006621]" data-preview-url>
+                    {site.url}
+                </div>
+                <p class="text-muted-foreground" data-preview-description>
+                    {site.description}
+                </p>
+                <div class="text-xs text-muted-foreground">
+                    <span data-preview-author>{site.author.name}</span>
+                    <span> · </span>
+                    <span data-preview-locale>{site.locale}</span>
+                </div>
+            </div>
+            <div class="mt-4 overflow-hidden rounded-md border bg-muted">
+                <img
+                    data-preview-logo
+                    src={site.logo}
+                    alt=""
+                    class="h-24 w-full object-contain p-3"
+                />
+            </div>
+        </aside>
+    </form>
+
+    <script>
+        const form = document.querySelector<HTMLFormElement>("[data-site-form]");
+        const value = (id: string) =>
+            (document.querySelector<HTMLInputElement>(`#${id}`)?.value ?? "").trim();
+
+        const read = () => ({
+            name: value("site-name"),
+            tagline: value("site-tagline"),
+            description: value("site-description"),
+            url: value("site-url"),
+            locale: value("site-locale"),
+            contactEmail: value("site-email"),
+            author: {
+                name: value("author-name"),
+                url: value("author-url"),
+                bio: value("author-bio"),
+                sameAs: value("author-same-as")
+                    .split("\n")
+                    .map((line) => line.trim())
+                    .filter(Boolean),
+            },
+            logo: value("site-logo"),
+            defaultCover: value("site-cover"),
+        });
+
+        const refresh = () => {
+            const site = read();
+            const text = (selector: string, content: string) => {
+                const element = document.querySelector(selector);
+                if (element) element.textContent = content;
+            };
+            text("[data-preview-name]", site.name || "Site name");
+            text("[data-preview-tagline]", site.tagline);
+            text("[data-preview-url]", site.url);
+            text("[data-preview-description]", site.description);
+            text("[data-preview-author]", site.author.name);
+            text("[data-preview-locale]", site.locale);
+            const logo = document.querySelector<HTMLImageElement>("[data-preview-logo]");
+            if (logo) {
+                try {
+                    logo.src = new URL(site.logo, site.url || window.location.origin).href;
+                } catch {
+                    logo.removeAttribute("src");
+                }
+            }
+        };
+        form?.addEventListener("input", refresh);
+
+        const toast = (message: string) =>
+            (window as Window & { toast?: (message: string) => void }).toast?.(message);
+
+        document.querySelector("[data-site-save]")?.addEventListener("click", async () => {
+            const response = await fetch("/admin/api/site/", {
+                method: "PUT",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify(read()),
+            });
+            if (!response.ok) {
+                const body = (await response.json().catch(() => null)) as {
+                    error?: { message?: string };
+                } | null;
+                toast(body?.error?.message ?? "Could not save the site identity.");
+                return;
+            }
+            window.location.reload();
+        });
+
+        document.querySelector("[data-site-reset]")?.addEventListener("click", async () => {
+            if (!window.confirm("Reset the site identity to the template defaults?")) return;
+            const response = await fetch("/admin/api/site/", { method: "DELETE" });
+            if (response.ok) window.location.reload();
+        });
+    </script>
+</AdminLayout>

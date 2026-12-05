@@ -1,11 +1,13 @@
 import { defineMiddleware } from "astro:middleware";
+import { env } from "cloudflare:workers";
+import { createContent } from "@pzz-cms/core";
 
 /**
  * Canonicalize page URLs to the trailing-slash form (`trailingSlash` is
  * "ignore"). Files and assets are left alone.
  *
- * No security headers here: the public pages must stay frameable by the home
- * page's own hover preview iframe, and the deployed site never served them.
+ * The site identity lives in D1 (ADR 0017), so it is loaded once per page
+ * request and exposed as `locals.site` to layouts, pages and feeds.
  */
 export const onRequest = defineMiddleware(async (context, next) => {
   const { pathname } = context.url;
@@ -19,5 +21,16 @@ export const onRequest = defineMiddleware(async (context, next) => {
     return context.redirect(`${pathname}/${url.search}`, 301);
   }
 
+  if (!isStaticAsset(pathname)) {
+    const content = createContent(env.DB);
+    context.locals.site = await content.getSite();
+  }
+
   return next();
 });
+
+/** Binary assets never need the identity; feeds (.xml/.json/.txt/.md) do. */
+function isStaticAsset(pathname: string): boolean {
+  if (pathname.startsWith("/_astro/") || pathname.startsWith("/fonts/")) return true;
+  return /\.(css|js|mjs|map|png|jpe?g|gif|webp|avif|svg|ico|woff2?|ttf|otf)$/i.test(pathname);
+}

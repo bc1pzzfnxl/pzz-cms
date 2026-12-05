@@ -9,3 +9,10 @@ declare module "cloudflare:workers" {
     MEDIA: import("@pzz-cms/core").R2BucketLike;
   };
 }
+
+declare namespace App {
+  interface Locals {
+    /** Resolved site identity, set by src/middleware.ts. */
+    site: import("@pzz-cms/core").SiteConfig;
+  }
+}

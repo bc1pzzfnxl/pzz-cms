@@ -1,8 +1,7 @@
-import { site } from "@pzz-cms/core";
 import type { APIRoute } from "astro";
 
 /** `robots.txt` derived from the site config, so a deployment never ships another site's sitemap URL. */
-export const GET: APIRoute = () => {
+export const GET: APIRoute = ({ locals }) => {
   const body = [
     "User-agent: *",
     "Allow: /",
@@ -22,7 +21,7 @@ export const GET: APIRoute = () => {
     "User-agent: PerplexityBot",
     "Allow: /",
     "",
-    `Sitemap: ${site.url}/sitemap-index.xml`,
+    `Sitemap: ${locals.site.url}/sitemap-index.xml`,
     "",
   ].join("\n");
 

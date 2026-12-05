@@ -1,5 +1,6 @@
 import { RevisionConflictError } from "../lib/errors";
 import { mediaKeysInHtml, mediaKeysInMarkdown } from "../lib/media";
+import { normalizeSiteConfig, parseSiteConfig, type SiteConfig } from "../lib/site";
 import { slugify, uniqueSlug } from "../lib/slug";
 import { countWords, hasImageWithoutAlt } from "../lib/text";
 import { DEFAULT_THEME, normalizeTheme, type SiteTheme } from "../lib/theme";
@@ -163,6 +164,13 @@ export interface Content {
   // Site settings (appearance)
   getTheme(): Promise<SiteTheme>;
   saveTheme(theme: SiteTheme): Promise<SiteTheme>;
+
+  // Site identity (ADR 0017)
+  /** Resolved identity: stored D1 overrides merged over the code defaults. */
+  getSite(): Promise<SiteConfig>;
+  saveSite(config: SiteConfig): Promise<SiteConfig>;
+  /** Remove the overrides; the code defaults apply again. */
+  resetSite(): Promise<void>;
 
   // Generic settings (the IndexNow key, …)
   getSetting(key: string): Promise<string | null>;
@@ -1229,6 +1237,28 @@ export function createContent(db: Database): Content {
         .bind(JSON.stringify(normalized), now())
         .run();
       return normalized;
+    },
+
+    async getSite() {
+      const row = await db
+        .prepare("SELECT value FROM settings WHERE key = 'site'")
+        .first<{ value: string }>();
+      return parseSiteConfig(row?.value ?? null);
+    },
+
+    async saveSite(config) {
+      const normalized = normalizeSiteConfig(config);
+      await db
+        .prepare(
+          "INSERT INTO settings (key, value, updated_at) VALUES ('site', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+        )
+        .bind(JSON.stringify(normalized), now())
+        .run();
+      return normalized;
+    },
+
+    async resetSite() {
+      await db.prepare("DELETE FROM settings WHERE key = 'site'").run();
     },
 
     // ── Generic settings ──────────────────────────────────────────────────

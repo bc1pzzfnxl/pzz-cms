@@ -45,9 +45,10 @@ available on your `PATH`; `scripts/dev-cms.ts` drives wrangler with it.
   stays in the site language (French for the reference blog).
 - The repository is public. Never commit an article, image, database dump or
   secret. Test fixtures are synthetic.
-- Site branding and the canonical URL live in `packages/core/src/lib/site.ts`,
-  not inline in components. `astro.config.mjs` (site), `robots.txt` and
-  `llms.txt` read it.
+- Site branding and the canonical URL default to
+  `packages/core/src/lib/site.ts`; a deployment edits them in `/admin/site/`
+  (settings key `site`). Pages, feeds and JSON-LD read the resolved config at
+  runtime, never inline in components.
 - `pzz-cms` is the upstream template; the blog is a deployment. Never copy a
   deployment's `site.ts`, Wrangler config, secrets, content or generated assets
   into the template. The deployment only ever syncs `apps/site` +
