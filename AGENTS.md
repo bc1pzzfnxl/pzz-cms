@@ -65,6 +65,11 @@ available on your `PATH`; `scripts/dev-cms.ts` drives wrangler with it.
 - Keep the blog design in `apps/site/src/layouts/MainLayout.astro`. Do not run
   `skill-seo-astro init` on this repo: it overwrites `index.astro` and
   `[slug].astro`.
+- Before using `ui-sdk`, follow the `ui-sdk` skill and read
+  `node_modules/@ui-sdk/react/docs/llms.txt`. To build a new component, search
+  `node_modules/@ui-sdk/react/docs/core.md` by heading and read `rendering.md`
+  next to it. The admin primitives live in `apps/cms/src/components/ui` and the
+  adapted Spectrum source in `apps/cms/src/components/spectrumui`.
 - A change is done only when `bun run check` passes.
 
 ## Architecture
