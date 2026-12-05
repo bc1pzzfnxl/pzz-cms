@@ -13,8 +13,13 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "bun run --filter @pzz-cms/site dev",
+    "dev": "bun scripts/dev-local.ts",
+    "dev:site": "bun run --filter @pzz-cms/site dev",
     "dev:cms": "bun scripts/dev-cms.ts",
+    "admin:prod": "bun scripts/dev-cms.ts --remote",
+    "setup": "bun scripts/dev-local.ts --setup-only",
+    "doctor": "bun scripts/doctor.ts",
+    "upgrade": "bun scripts/upgrade.ts --check",
     "build": "bun run build:site",
     "build:site": "bun run --filter @pzz-cms/site build",
     "build:cms": "bun run --filter @pzz-cms/cms build",

@@ -88,23 +88,26 @@ Read [`docs/spec/split-site-cms.md`](./docs/spec/split-site-cms.md) for the layo
 
 ## Quick start
 
-Requirements: [Bun](https://bun.sh) ≥ 1.4, [Node.js](https://nodejs.org) for the admin dev server (`wrangler dev` cannot run under Bun), and a Cloudflare account for D1, R2 and deployment.
+Requirements: [Bun](https://bun.sh) ≥ 1.4, [Node.js](https://nodejs.org) for the local workers (`wrangler dev` cannot run under Bun), and a Cloudflare account for the first deployment.
 
 ```bash
 bun install
-bunx wrangler d1 migrations apply DB --local --config apps/site/wrangler.jsonc
-bunx wrangler d1 execute DB --local --config apps/site/wrangler.jsonc --file=scripts/seed.sql
-bun run dev            # public site on a local D1 → http://localhost:4321
+bun run setup          # local D1/R2 + content/, no Cloudflare needed
+bun run doctor
+bun run dev            # site :8787 + admin :8788, both local
 ```
 
-The admin runs against real Cloudflare resources: copy `apps/cms/wrangler.jsonc` to a gitignored `apps/cms/wrangler.local.jsonc`, fill in your D1 and R2 ids, then:
+`bun run dev` imports `content/` when present, otherwise the synthetic seed. It never reads or writes production. `bun run dev:site` still gives the Astro dev server with HMR; `bun run dev:cms` starts only the local admin.
+
+When you are ready to publish, put the real D1/R2 ids in the gitignored Wrangler config (see [`docs/getting-started.md`](./docs/getting-started.md)), then:
 
 ```bash
-bunx wrangler login
-bun run dev:cms        # admin → http://localhost:8788/admin/
+bun run doctor -- --remote
+bun run admin:prod     # admin against production content, explicit
+bun run deploy         # site only
 ```
 
-> `dev:cms` writes to the database configured in `wrangler.local.jsonc`. Use it for editing, not for experiments, and never commit that file.
+`admin:prod` writes production content; `deploy` only ever targets `apps/site`.
 
 Step-by-step, from an empty Cloudflare account to a live blog: [`docs/getting-started.md`](./docs/getting-started.md).
 
@@ -112,14 +115,19 @@ Step-by-step, from an empty Cloudflare account to a live blog: [`docs/getting-st
 
 | Command                              | What it does                                               |
 | ------------------------------------ | ---------------------------------------------------------- |
-| `bun run dev`                        | Public site with the Astro dev server                      |
-| `bun run dev:cms`                    | Admin on `wrangler dev --remote`, plus the font watcher    |
+| `bun run dev`                        | Site + admin locally, shared local D1/R2, no Cloudflare    |
+| `bun run dev:site`                   | Site only, Astro dev server with HMR                       |
+| `bun run dev:cms`                    | Admin only, local bindings                                 |
+| `bun run admin:prod`                 | Admin on `wrangler dev --remote`, production content       |
+| `bun run setup`                      | Migrate the local D1 and import `content/`                 |
+| `bun run doctor`                     | Preflight; `-- --remote` checks the real resources         |
+| `bun run upgrade`                    | Diff this deployment against the upstream template         |
 | `bun run build:site`                 | The only deployable build                                  |
 | `bun run build:cms`                  | Admin build, verification only                             |
 | `bun run check`                      | Biome + typecheck (both apps) + Vitest                     |
 | `bun run e2e`                        | Playwright end-to-end (workers booted)                     |
 | `bun run fonts`                      | Regenerate the committed font subsets from current content |
-| `bun run deploy`                     | `fonts` + `build:site` + `wrangler deploy`                 |
+| `bun run deploy`                     | `fonts` + `build:site` + `wrangler deploy` (site only)     |
 | `bun run migrate ../your-blog/files` | Import an existing Markdown blog into D1                   |
 | `bun run parity <old> <new>`         | Compare two sitemaps, URL by URL                           |
 | `bun run content:sync`               | Mirror D1 text content into `content/`                     |

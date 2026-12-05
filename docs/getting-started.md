@@ -44,20 +44,27 @@ Or use Cloudflare Workers Builds: build command `bun run build:site`, build
 variable `BUN_VERSION=latest`. The site goes live, empty of articles. A custom
 domain is attached from the dashboard (Worker → Custom Domains).
 
-## 5. Run the local admin
+## 5. Run the admin
 
 The admin (`apps/cms`) is never deployed. It runs on your machine with
-`wrangler dev --remote` and writes straight to the production D1/R2:
+`wrangler dev` and writes to the database it is configured against.
 
-1. Copy `apps/cms/wrangler.jsonc` to a gitignored
-   `apps/cms/wrangler.local.jsonc` with your real D1 id and R2 bucket, plus the
-   public URL of your site as the `SITE_PUBLIC_URL` var (the admin's
-   "see the site" link uses it).
-2. `bun run dev:cms`, then open `http://localhost:8788/admin/` (overview;
-   articles live under `/admin/articles/`).
+**Local, safe by default:** `bun run dev` starts the site and the admin on
+local D1/R2 (`:8787` and `:8788`). No Cloudflare account is involved, and
+production data is untouched. `bun run dev:cms` starts only the local admin.
 
-There is no authentication: localhost is the security boundary. Content saved
-in the admin appears on the deployed site immediately.
+**Production content:** copy `apps/cms/wrangler.jsonc` to a gitignored
+`apps/cms/wrangler.local.jsonc` with the real D1/R2 ids and the public site URL,
+then:
+
+```bash
+bunx wrangler login
+bun run admin:prod
+```
+
+`admin:prod` runs `wrangler dev --remote` and writes production content; that is
+the only mode that should touch the live database. There is no authentication:
+localhost is the security boundary.
 
 The site palette is edited at `/admin/appearance/` (six colours per mode,
 published on click; stored in the `settings` table, so apply the migrations

@@ -1,49 +1,62 @@
+/**
+ * Run the admin locally.
+ *
+ *   bun run dev:cms          # local D1/R2, no Cloudflare account needed
+ *   bun run admin:prod       # wrangler dev --remote, writes production content
+ *
+ * Local is the default so working on the admin never touches production data.
+ */
 import { fileURLToPath } from "node:url";
 import { $ } from "bun";
 import { watchFonts } from "./fonts-watch";
 
-// 1. Build the CMS with the local (real-id) config.
-await $`CMS_WRANGLER_CONFIG=wrangler.local.jsonc bun run --filter @pzz-cms/cms build`;
-
-// 2. Serve it on :8788 with remote bindings to production D1/R2.
-//
-// `wrangler dev` cannot run under Bun: Bun's `fetch()` ignores the undici
-// `dispatcher` that Miniflare's dev proxy relies on (bun issue #39247), so it
-// must be driven by Node. `bunx wrangler` is still fine for one-shot commands
-// (d1 execute, r2 object, migrations, deploy) — only the dev server needs Node.
-//
-// Resolve wrangler's real entry (`bin/wrangler.js`) instead of the bin shim:
-// on Windows `node_modules/.bin` holds Bun launchers (`wrangler.exe`) that
-// Node cannot execute, and Bun's isolated installs only symlink on POSIX.
+const remote = process.argv.includes("--remote");
 const wranglerBin = fileURLToPath(
   new URL("bin/wrangler.js", import.meta.resolve("wrangler/package.json")),
 );
 
-const server = Bun.spawn(
-  [
-    "node",
-    wranglerBin,
-    "dev",
-    "--remote",
-    "--config",
-    "apps/cms/dist/server/wrangler.json",
-    "--port",
-    "8788",
-  ],
-  { stdin: "inherit", stdout: "inherit", stderr: "inherit" },
-);
-process.on("SIGINT", () => {
-  server.kill();
-  process.exit(130);
-});
-process.on("SIGTERM", () => {
-  server.kill();
-  process.exit(143);
-});
+if (remote) {
+  await $`CMS_WRANGLER_CONFIG=wrangler.local.jsonc bun run --filter @pzz-cms/cms build`;
+} else {
+  await $`bun run --filter @pzz-cms/cms build`;
+}
 
-// 3. While the admin is open, watch article edits and regenerate fonts.
-try {
-  await watchFonts({ isAlive: () => server.exitCode === null });
-} finally {
+const args = [
+  "node",
+  wranglerBin,
+  "dev",
+  "--config",
+  "apps/cms/dist/server/wrangler.json",
+  "--port",
+  "8788",
+  "--ip",
+  "127.0.0.1",
+];
+
+if (remote) {
+  args.push("--remote");
+} else {
+  args.push("--persist-to", ".wrangler/state", "--var", "SITE_PUBLIC_URL:http://127.0.0.1:8787");
+}
+
+const server = Bun.spawn(args, { stdin: "inherit", stdout: "inherit", stderr: "inherit" });
+const stop = (code: number) => {
   server.kill();
+  process.exit(code);
+};
+process.on("SIGINT", () => stop(130));
+process.on("SIGTERM", () => stop(143));
+
+if (remote) {
+  // Font subsets follow the production content; local edits use the local site.
+  try {
+    await watchFonts({ isAlive: () => server.exitCode === null });
+  } finally {
+    server.kill();
+  }
+} else {
+  console.log("[dev:cms] local mode: no Cloudflare account required");
+  console.log("[dev:cms] admin → http://127.0.0.1:8788/admin/");
+  await server.exited;
+  process.exit(server.exitCode ?? 0);
 }
