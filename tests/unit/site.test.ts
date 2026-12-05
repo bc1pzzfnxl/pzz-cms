@@ -23,7 +23,7 @@ describe("site identity", () => {
     );
     expect(normalizeSiteAsset("/media/images/logo.webp/")).toBe("/media/images/logo.webp/");
     expect(normalizeSiteAsset("logo.png")).toBeNull();
-    expect(siteAssetUrl(site, "/logo.png")).toBe("https://example.com/logo.png");
+    expect(siteAssetUrl(site, "/logo.png")).toBe(`${site.url}/logo.png`);
   });
 
   it("validates the form shape", () => {
