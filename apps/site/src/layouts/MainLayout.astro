@@ -5,7 +5,7 @@ import { env } from "cloudflare:workers";
 import { Icon } from "astro-icon/components";
 import "../styles/fonts.css";
 import "../styles/global.css";
-import { createContent, type SiteTheme, site } from "@pzz-cms/core";
+import { createContent, type SiteTheme } from "@pzz-cms/core";
 
 interface Props {
   title: string;
@@ -20,15 +20,15 @@ interface Props {
   noindex?: boolean;
   /** Absolute or root-relative canonical override from the article. */
   canonical?: string;
-  /** Use `title` as-is instead of appending `| site.name` (meta title). */
+  /** Use `title` as-is instead of appending `| Astro.locals.site.name` (meta title). */
   titleIsExact?: boolean;
 }
 
 const {
   title,
-  description = site.description,
+  description = Astro.locals.site.description,
   ogType = "website",
-  image = site.defaultCover,
+  image = Astro.locals.site.defaultCover,
   imageSrcSet,
   imageSizes,
   publishedTime,
@@ -46,18 +46,18 @@ const themeVars = (palette: SiteTheme["light"]) =>
   `--site-bg:${palette.background};--site-text:${palette.text};--site-heading:${palette.heading};--site-muted:${palette.muted};--site-border:${palette.border};--site-link:${palette.link};`;
 const themeCss = `:root{${themeVars(theme.light)}}html.dark-mode{${themeVars(theme.dark)}}`;
 
-const siteTitle = site.name;
+const siteTitle = Astro.locals.site.name;
 const fullTitle = titleIsExact
   ? title
   : title === "Home"
-    ? `${siteTitle} | ${site.tagline}`
+    ? `${siteTitle} | ${Astro.locals.site.tagline}`
     : `${title} | ${siteTitle}`;
 const canonicalURL = canonical
-  ? new URL(canonical, Astro.site)
-  : new URL(Astro.url.pathname, Astro.site);
+  ? new URL(canonical, Astro.locals.site.url)
+  : new URL(Astro.url.pathname, Astro.locals.site.url);
 ---
 
-<html lang={site.locale}>
+<html lang={Astro.locals.site.locale}>
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -98,14 +98,14 @@ const canonicalURL = canonical
         <link
             rel="alternate"
             type="application/rss+xml"
-            title={site.name}
-            href={new URL("rss.xml", Astro.site)}
+            title={Astro.locals.site.name}
+            href={new URL("rss.xml", Astro.locals.site.url)}
         />
         <link
             rel="alternate"
             type="application/feed+json"
-            title={site.name}
-            href={new URL("feed.json", Astro.site)}
+            title={Astro.locals.site.name}
+            href={new URL("feed.json", Astro.locals.site.url)}
         />
 
         <!-- Open Graph / Facebook -->
@@ -351,8 +351,8 @@ const canonicalURL = canonical
             <slot />
         </main>
         <footer class="site-footer">
-            <span>© {new Date().getFullYear()} {site.name}</span>
-            {site.contactEmail && <a href={`mailto:${site.contactEmail}`}>Contact</a>}
+            <span>© {new Date().getFullYear()} {Astro.locals.site.name}</span>
+            {Astro.locals.site.contactEmail && <a href={`mailto:${Astro.locals.site.contactEmail}`}>Contact</a>}
             <a href="/rss.xml">RSS</a>
         </footer>
         <script>
@@ -368,3 +368,4 @@ const canonicalURL = canonical
         </script>
     </body>
 </html>
+

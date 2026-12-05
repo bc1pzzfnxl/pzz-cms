@@ -3,7 +3,6 @@ import { env } from "cloudflare:workers";
 import { createContent } from "@pzz-cms/core";
 import MainLayout from "../layouts/MainLayout.astro";
 import { websiteSchema } from "@pzz-cms/core";
-import { site } from "@pzz-cms/core";
 
 const content = createContent(env.DB);
 const posts = await content.listPublished();
@@ -18,7 +17,7 @@ const sections = [
   { title: "Sans catégorie", slug: null, posts: posts.filter((post) => !post.category) },
 ].filter((section) => section.posts.length > 0);
 
-const siteSchema = websiteSchema(site);
+const siteSchema = websiteSchema(Astro.locals.site);
 
 const formatDate = (dateStr?: string | null) => {
   if (!dateStr) return "";
@@ -198,3 +197,5 @@ const formatDate = (dateStr?: string | null) => {
         document.addEventListener("astro:page-load", initHomePreviews);
     </script>
 </MainLayout>
+
+

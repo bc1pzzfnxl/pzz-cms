@@ -1,4 +1,4 @@
-import type { SiteConfig } from "./site";
+import { type SiteConfig, siteAssetUrl } from "./site";
 
 /** Absolute URL for a path, given the site origin. */
 export function absoluteUrl(origin: string, path: string): string {
@@ -58,8 +58,8 @@ export function websiteSchema(site: SiteConfig) {
       "@type": "Person",
       name: site.author.name,
       url: site.author.url,
-      image: site.logo,
-      logo: { "@type": "ImageObject", url: site.logo },
+      image: siteAssetUrl(site, site.logo),
+      logo: { "@type": "ImageObject", url: siteAssetUrl(site, site.logo) },
     },
   };
 }

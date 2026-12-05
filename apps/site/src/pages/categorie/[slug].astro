@@ -3,7 +3,6 @@ import { env } from "cloudflare:workers";
 import { createContent } from "@pzz-cms/core";
 import MainLayout from "../../layouts/MainLayout.astro";
 import { absoluteUrl, breadcrumbSchema, collectionPageSchema } from "@pzz-cms/core";
-import { site } from "@pzz-cms/core";
 
 const content = createContent(env.DB);
 const slug = Astro.params.slug ?? "";
@@ -22,19 +21,19 @@ const posts = category ? await content.listPublishedByCategory(category.id) : []
 const description =
   category?.description?.trim() ||
   (category ? `Articles de la catégorie ${category.name}.` : "Catégorie introuvable.");
-const url = absoluteUrl(site.url, `/categorie/${slug}/`);
+const url = absoluteUrl(Astro.locals.site.url, `/categorie/${slug}/`);
 
 const schemas = category
   ? [
-      breadcrumbSchema(site, category.name, url),
+      breadcrumbSchema(Astro.locals.site, category.name, url),
       collectionPageSchema({
         name: category.name,
         description,
         url,
-        locale: site.locale,
+        locale: Astro.locals.site.locale,
         articles: posts.map((post) => ({
           title: post.title,
-          url: absoluteUrl(site.url, `/${post.slug}/`),
+          url: absoluteUrl(Astro.locals.site.url, `/${post.slug}/`),
         })),
       }),
     ]
@@ -45,7 +44,7 @@ const formatDate = (dateStr?: string | null) => {
   const date = new Date(dateStr);
   return Number.isNaN(date.getTime())
     ? dateStr
-    : new Intl.DateTimeFormat(site.locale, {
+    : new Intl.DateTimeFormat(Astro.locals.site.locale, {
         day: "numeric",
         month: "long",
         year: "numeric",
@@ -166,3 +165,5 @@ const formatDate = (dateStr?: string | null) => {
         }
     </style>
 </MainLayout>
+
+

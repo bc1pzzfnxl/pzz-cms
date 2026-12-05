@@ -1,20 +1,19 @@
 ---
 import MainLayout from "../layouts/MainLayout.astro";
 import { personSchema } from "@pzz-cms/core";
-import { site } from "@pzz-cms/core";
 
-const schema = personSchema(site);
+const schema = personSchema(Astro.locals.site);
 ---
 
-<MainLayout title={`À propos — ${site.author.name}`} description={site.author.bio}>
+<MainLayout title={`À propos — ${Astro.locals.site.author.name}`} description={Astro.locals.site.author.bio}>
     <script type="application/ld+json" is:inline set:html={JSON.stringify(schema)} />
     <article>
-        <h1>{site.author.name}</h1>
-        <p>{site.author.bio}</p>
+        <h1>{Astro.locals.site.author.name}</h1>
+        <p>{Astro.locals.site.author.bio}</p>
         {
-            site.author.sameAs.length > 0 && (
+            Astro.locals.site.author.sameAs.length > 0 && (
                 <ul>
-                    {site.author.sameAs.map((url) => (
+                    {Astro.locals.site.author.sameAs.map((url) => (
                         <li>
                             <a href={url} rel="me">
                                 {url}
@@ -27,3 +26,5 @@ const schema = personSchema(site);
         <a href="/" class="back-link">← Retour</a>
     </article>
 </MainLayout>
+
+

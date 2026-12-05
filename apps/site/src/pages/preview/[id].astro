@@ -2,7 +2,7 @@
 import { env } from "cloudflare:workers";
 import { createContent } from "@pzz-cms/core";
 import { mediaPublicPath, MEDIA_SIZES, mediaSrcSet } from "@pzz-cms/core";
-import { absoluteUrl, site } from "@pzz-cms/core";
+import { absoluteUrl } from "@pzz-cms/core";
 import ArticleView from "../../components/ArticleView.astro";
 import MainLayout from "../../layouts/MainLayout.astro";
 
@@ -25,8 +25,8 @@ const category = article?.categoryId ? await content.getCategoryById(article.cat
 const coverSrcSet =
   article?.ogImageKey && cover?.width ? mediaSrcSet(article.ogImageKey, cover.width) : null;
 const image = article?.ogImageKey
-  ? absoluteUrl(site.url, mediaPublicPath(article.ogImageKey))
-  : site.defaultCover;
+  ? absoluteUrl(Astro.locals.site.url, mediaPublicPath(article.ogImageKey))
+  : Astro.locals.site.defaultCover;
 ---
 
 {
@@ -57,3 +57,4 @@ const image = article?.ogImageKey
         </MainLayout>
     )
 }
+

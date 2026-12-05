@@ -8,6 +8,7 @@ const content = createContent(env.DB);
 const id = Astro.params.id ?? "new";
 
 const article = id === "new" ? null : await content.getArticleById(id);
+const site = await content.getSite();
 const categories = await content.listCategories();
 const cover = article?.ogImageKey ? await content.getMediaByKey(article.ogImageKey) : null;
 
@@ -51,9 +52,10 @@ const initial = article
                 client:only="react"
                 initial={initial}
                 categories={categories.map((category) => ({ id: category.id, name: category.name }))}
-                siteUrl={env.SITE_PUBLIC_URL}
+                siteUrl={site.url}
             />
         )
     }
 </AdminLayout>
+
 

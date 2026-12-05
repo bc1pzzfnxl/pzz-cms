@@ -7,8 +7,8 @@ import { apiError, apiOk, notFoundError } from "../../../../../lib/api";
  * Create (or return) the draft preview link for an article (ADR 0010).
  * `?rotate=1` revokes the previous token first, invalidating old links.
  */
-function previewBase(): string {
-  return env.SITE_PUBLIC_URL.replace(/\/+$/, "");
+async function previewBase(content: ReturnType<typeof createContent>): Promise<string> {
+  return (await content.getSite()).url;
 }
 
 export const POST: APIRoute = async ({ params, request }) => {
@@ -26,7 +26,7 @@ export const POST: APIRoute = async ({ params, request }) => {
   const token = await content.ensurePreviewToken(id);
   return apiOk({
     token,
-    url: `${previewBase()}/preview/${id}/?token=${token}`,
+    url: `${await previewBase(content)}/preview/${id}/?token=${token}`,
   });
 };
 

@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { absoluteUrl, createContent, site } from "@pzz-cms/core";
+import { absoluteUrl, createContent } from "@pzz-cms/core";
 import type { APIRoute } from "astro";
 
 /** Keep the document small enough for a single LLM context. */
@@ -9,18 +9,18 @@ const MAX_BYTES = 1_000_000;
  * Every published article as Markdown, for AI answer engines. `noindex`
  * articles are omitted, like the sitemap.
  */
-export const GET: APIRoute = async () => {
+export const GET: APIRoute = async ({ locals }) => {
   const content = createContent(env.DB);
   const articles = (await content.listPublishedArticles()).filter((article) => !article.noindex);
 
-  const parts: string[] = [`# ${site.name}`, "", `> ${site.description}`, ""];
+  const parts: string[] = [`# ${locals.site.name}`, "", `> ${locals.site.description}`, ""];
   let size = parts.join("\n").length;
 
   for (const article of articles) {
     const block = [
       `## ${article.title}`,
       "",
-      `URL: ${absoluteUrl(site.url, `/${article.slug}/`)}`,
+      `URL: ${absoluteUrl(locals.site.url, `/${article.slug}/`)}`,
       `Published: ${article.publishedAt ?? "unknown"}`,
       `Updated: ${article.updatedAt}`,
       "",

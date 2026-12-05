@@ -1,12 +1,12 @@
 import { env } from "cloudflare:workers";
-import { absoluteUrl, createContent, site } from "@pzz-cms/core";
+import { absoluteUrl, createContent } from "@pzz-cms/core";
 import type { APIRoute } from "astro";
 
 function escapeXml(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-export const GET: APIRoute = async () => {
+export const GET: APIRoute = async ({ locals }) => {
   const content = createContent(env.DB);
   const posts = (await content.listPublished()).filter((post) => !post.noindex);
   const documents = (await content.listDocuments()).filter(
@@ -23,21 +23,21 @@ export const GET: APIRoute = async () => {
         .sort()
         .at(-1);
       return {
-        loc: absoluteUrl(site.url, `/categorie/${category.slug}/`),
+        loc: absoluteUrl(locals.site.url, `/categorie/${category.slug}/`),
         lastmod: lastmod ?? null,
       };
     })
     .filter((entry): entry is { loc: string; lastmod: string | null } => entry !== null);
 
   const entries = [
-    { loc: absoluteUrl(site.url, "/"), lastmod: null as string | null },
-    { loc: absoluteUrl(site.url, "/auteur/"), lastmod: null },
+    { loc: absoluteUrl(locals.site.url, "/"), lastmod: null as string | null },
+    { loc: absoluteUrl(locals.site.url, "/auteur/"), lastmod: null },
     ...posts.map((post) => ({
-      loc: absoluteUrl(site.url, `/${post.slug}/`),
+      loc: absoluteUrl(locals.site.url, `/${post.slug}/`),
       lastmod: post.updatedAt,
     })),
     ...documents.map((document) => ({
-      loc: absoluteUrl(site.url, `/${document.slug}/`),
+      loc: absoluteUrl(locals.site.url, `/${document.slug}/`),
       lastmod: document.updatedAt,
     })),
     ...categoryEntries,

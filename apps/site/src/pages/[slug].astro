@@ -8,7 +8,6 @@ import MainLayout from "../layouts/MainLayout.astro";
 import { mediaPublicPath, MEDIA_SIZES, mediaSrcSet } from "@pzz-cms/core";
 import { absoluteUrl, blogPostingSchema, breadcrumbSchema, creativeWorkSchema } from "@pzz-cms/core";
 import { resolveArticleMeta } from "@pzz-cms/core";
-import { site } from "@pzz-cms/core";
 import ArticleView from "../components/ArticleView.astro";
 
 const content = createContent(env.DB);
@@ -36,16 +35,16 @@ const coverSrcSet =
 
 const category = article?.categoryId ? await content.getCategoryById(article.categoryId) : null;
 
-const articleMeta = article ? resolveArticleMeta(article, site.url) : null;
+const articleMeta = article ? resolveArticleMeta(article, Astro.locals.site.url) : null;
 const title = articleMeta?.title ?? document?.title ?? "Page introuvable";
 const description =
   articleMeta?.description ??
   document?.description ??
   "La page demandée n'existe pas ou a été déplacée.";
-const url = articleMeta?.canonical ?? absoluteUrl(site.url, `/${slug}/`);
+const url = articleMeta?.canonical ?? absoluteUrl(Astro.locals.site.url, `/${slug}/`);
 const image = article?.ogImageKey
-  ? absoluteUrl(site.url, mediaPublicPath(article.ogImageKey))
-  : site.defaultCover;
+  ? absoluteUrl(Astro.locals.site.url, mediaPublicPath(article.ogImageKey))
+  : Astro.locals.site.defaultCover;
 
 const formatDate = (dateStr?: string | null) => {
   if (!dateStr) return "";
@@ -88,20 +87,19 @@ if (article) {
       description: article.description,
       url,
       image,
-      locale: site.locale,
+      locale: Astro.locals.site.locale,
       publishedAt: article.publishedAt,
       modifiedAt: article.updatedAt,
-      author: { name: site.author.name, url: site.author.url },
-      publisher: { name: site.name, url: site.url, logo: site.logo },
+      author: { name: Astro.locals.site.author.name, url: Astro.locals.site.author.url },
+      publisher: { name: Astro.locals.site.name, url: Astro.locals.site.url, logo: Astro.locals.site.logo },
     }),
-    breadcrumbSchema(
-      site,
+    breadcrumbSchema(Astro.locals.site,
       article.title,
       url,
       category
         ? {
             name: category.name,
-            url: absoluteUrl(site.url, `/categorie/${category.slug}/`),
+            url: absoluteUrl(Astro.locals.site.url, `/categorie/${category.slug}/`),
           }
         : undefined,
     ),
@@ -113,12 +111,12 @@ if (document && jsonData) {
       title: document.title,
       description: document.description,
       url,
-      locale: site.locale,
+      locale: Astro.locals.site.locale,
       publishedAt: document.publishedAt,
       modifiedAt: document.updatedAt,
-      author: { name: site.author.name, url: site.author.url },
+      author: { name: Astro.locals.site.author.name, url: Astro.locals.site.author.url },
     }),
-    breadcrumbSchema(site, document.title, url),
+    breadcrumbSchema(Astro.locals.site, document.title, url),
   );
 }
 ---
@@ -176,3 +174,6 @@ if (document && jsonData) {
         </>
     )}
 </MainLayout>
+
+
+

@@ -53,6 +53,10 @@ The admin (`apps/cms`) is never deployed. It runs on your machine with
 local D1/R2 (`:8787` and `:8788`). No Cloudflare account is involved, and
 production data is untouched. `bun run dev:cms` starts only the local admin.
 
+Open `/admin/site/` once to set the name, canonical URL, author, logo and
+default cover. The public site reads them at every request: a save is live
+without a deploy. `site.ts` only provides the template defaults.
+
 **Production content:** copy `apps/cms/wrangler.jsonc` to a gitignored
 `apps/cms/wrangler.local.jsonc` with the real D1/R2 ids and the public site URL,
 then:

@@ -1,7 +1,7 @@
 import { Database as Sqlite } from "bun:sqlite";
 import { readFileSync } from "node:fs";
 import type { Content } from "@pzz-cms/core";
-import { createContent } from "@pzz-cms/core";
+import { createContent, site } from "@pzz-cms/core";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createBunDatabase } from "../helpers/bun-d1";
 
@@ -385,6 +385,26 @@ describe("content module — admin write path", () => {
       .query("UPDATE settings SET value = ? WHERE key = 'theme'")
       .run(JSON.stringify({ light: { background: "red" } }));
     expect((await content.getTheme()).light.background).toBe("#ffffff");
+  });
+
+  it("round-trips the site identity and resets it", async () => {
+    const defaults = await content.getSite();
+    const saved = await content.saveSite({
+      ...defaults,
+      name: "Mon blog",
+      url: "https://blog.example",
+      author: { ...defaults.author, name: "Auteur test" },
+    });
+    expect(saved.name).toBe("Mon blog");
+    expect((await content.getSite()).url).toBe("https://blog.example");
+
+    await content.resetSite();
+    expect((await content.getSite()).name).toBe(defaults.name);
+  });
+
+  it("falls back to the defaults when the stored site is corrupted", async () => {
+    await sqlite.query("INSERT INTO settings (key, value) VALUES ('site', ?)").run("{nope");
+    expect((await content.getSite()).name).toBe(site.name);
   });
 
   describe("revisions", () => {
