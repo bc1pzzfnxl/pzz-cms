@@ -41,5 +41,5 @@ stores its resolved identity in the `settings` table under the key `site`.
 - A saved config is a full snapshot. Future template defaults no longer
   override a field that the owner saved; that is intentional for identity.
 - `site.ts` remains the initial identity and the fallback if D1 is empty.
-- `SITE_PUBLIC_URL` becomes a fallback for the first boot only; the admin and
-  previews read D1.
+- `SITE_PUBLIC_URL` was removed once the admin, previews, webhooks and IndexNow
+  all read `settings.site` from D1.

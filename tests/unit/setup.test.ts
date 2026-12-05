@@ -21,19 +21,6 @@ describe("setup remote helpers", () => {
     expect(output).toContain('"bucket_name": "mon-blog-media"');
   });
 
-  it("patches SITE_PUBLIC_URL for the CMS", () => {
-    const cms = `{ "vars": { "SITE_PUBLIC_URL": "https://example.com" } }`;
-    expect(
-      renderWorkerConfig(cms, {
-        workerName: "cms",
-        databaseName: "db",
-        databaseId: "id",
-        bucketName: "media",
-        siteUrl: "https://mon-blog.com",
-      }),
-    ).toContain('"SITE_PUBLIC_URL": "https://mon-blog.com"');
-  });
-
   it("builds a valid identity and escapes the SQL", () => {
     const identity = buildIdentity({
       name: "Mon blog",

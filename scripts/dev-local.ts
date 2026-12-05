@@ -170,8 +170,6 @@ const cms = Bun.spawn(
     "8788",
     "--ip",
     "127.0.0.1",
-    "--var",
-    "SITE_PUBLIC_URL:http://127.0.0.1:8787",
   ],
   { stdin: "inherit", stdout: "inherit", stderr: "inherit" },
 );

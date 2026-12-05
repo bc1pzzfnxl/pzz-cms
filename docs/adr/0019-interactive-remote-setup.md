@@ -42,5 +42,7 @@ committed Wrangler templates keep placeholders.
   next request, without a deploy.
 - `setup:remote` is the remote counterpart of the local `setup`; the local path
   stays Cloudflare-free.
+- Migrations can be re-applied later with `bun run db:migrate:remote`
+  (`--check` lists them, `--yes` skips the confirmation).
 - Pure rendering/identity helpers live in `scripts/lib/setup.ts` and are unit
   tested. The interactive network flow remains manual/acceptance tested.

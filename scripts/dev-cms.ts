@@ -38,7 +38,7 @@ const args = [
 if (remote) {
   args.push("--remote");
 } else {
-  args.push("--persist-to", ".wrangler/state", "--var", "SITE_PUBLIC_URL:http://127.0.0.1:8787");
+  args.push("--persist-to", ".wrangler/state");
 }
 
 const server = Bun.spawn(args, { stdin: "inherit", stdout: "inherit", stderr: "inherit" });

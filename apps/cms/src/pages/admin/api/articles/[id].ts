@@ -128,12 +128,12 @@ export const PUT: APIRoute = async ({ params, request, locals }) => {
   // A slug change on a published article is a new URL: tell the hooks and the
   // search engines, or the old link rots silently until the next crawl.
   if (existing.slug !== article.slug && article.status === "published") {
-    const base = siteUrl();
+    const base = await siteUrl(content);
     const task = (async () => {
       await dispatchWebhookEvent(
         content,
         "article.renamed",
-        articleWebhook(article, existing.slug),
+        articleWebhook(article, base, existing.slug),
       );
       await pingIndexNow(content, [`${base}/${existing.slug}/`, `${base}/${article.slug}/`], base);
     })();

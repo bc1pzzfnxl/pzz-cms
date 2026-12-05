@@ -69,7 +69,7 @@ if (pending === null) {
 }
 if (pending) {
   fail(
-    `Remote migrations are pending. Run:\n  bunx wrangler d1 migrations apply DB --remote --config ${config}`,
+    `Remote migrations are pending. Run:\n  bun run db:migrate:remote\n  (or \`bun run db:migrate:remote --check\` to list them)`,
   );
 }
 

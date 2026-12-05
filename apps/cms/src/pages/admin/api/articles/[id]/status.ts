@@ -30,9 +30,9 @@ export const POST: APIRoute = async ({ params, request, locals }) => {
 
   const article = await content.setStatus(id, body.status);
   const event = article.status === "published" ? "article.published" : "article.unpublished";
-  const base = siteUrl();
+  const base = await siteUrl(content);
   const task = (async () => {
-    await dispatchWebhookEvent(content, event, articleWebhook(article));
+    await dispatchWebhookEvent(content, event, articleWebhook(article, base));
     await pingIndexNow(content, [`${base}/${article.slug}/`], base);
   })();
   await runTask(locals, task);

@@ -105,6 +105,7 @@ export const POST: APIRoute = async ({ request, url, locals }) => {
 
   const results: ImportResult[] = [];
   const events: { event: WebhookEvent; article: Article; oldSlug?: string }[] = [];
+  const base = await siteUrl(content);
   const publishedUrls: string[] = [];
 
   for (const file of parsed.files) {
@@ -244,7 +245,7 @@ export const POST: APIRoute = async ({ request, url, locals }) => {
         }
       }
       if (saved.status === "published") {
-        publishedUrls.push(`${siteUrl()}/${saved.slug}/`);
+        publishedUrls.push(`${base}/${saved.slug}/`);
       }
 
       results.push({
@@ -267,10 +268,13 @@ export const POST: APIRoute = async ({ request, url, locals }) => {
   }
 
   if (!dryRun) {
-    const base = siteUrl();
     const task = (async () => {
       for (const item of events) {
-        await dispatchWebhookEvent(content, item.event, articleWebhook(item.article, item.oldSlug));
+        await dispatchWebhookEvent(
+          content,
+          item.event,
+          articleWebhook(item.article, base, item.oldSlug),
+        );
       }
       await pingIndexNow(content, [...new Set(publishedUrls)], base);
     })();
