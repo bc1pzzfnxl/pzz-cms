@@ -21,7 +21,7 @@ const EVENTS = [
   "article.renamed",
 ];
 
-const siteUrl = (env.SITE_PUBLIC_URL ?? "").replace(/\/+$/, "");
+const siteUrl = (await content.getSite()).url;
 const formatDateTime = (value: string | null) => {
   if (!value) return "never";
   const date = new Date(value);

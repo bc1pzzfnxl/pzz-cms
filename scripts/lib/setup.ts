@@ -6,7 +6,6 @@ export interface WorkerConfigInput {
   databaseName: string;
   databaseId: string;
   bucketName: string;
-  siteUrl?: string;
 }
 
 /**
@@ -19,9 +18,6 @@ export function renderWorkerConfig(template: string, input: WorkerConfigInput): 
   output = output.replace(/("database_name"\s*:\s*")[^"]*(")/, `$1${input.databaseName}$2`);
   output = output.replace(/("database_id"\s*:\s*")[^"]*(")/, `$1${input.databaseId}$2`);
   output = output.replace(/("bucket_name"\s*:\s*")[^"]*(")/, `$1${input.bucketName}$2`);
-  if (input.siteUrl) {
-    output = output.replace(/("SITE_PUBLIC_URL"\s*:\s*")[^"]*(")/, `$1${input.siteUrl}$2`);
-  }
   return output;
 }
 

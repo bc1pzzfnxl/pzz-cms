@@ -115,28 +115,29 @@ Step-by-step, from an empty Cloudflare account to a live blog: [`docs/getting-st
 
 ## Scripts
 
-| Command                              | What it does                                                      |
-| ------------------------------------ | ----------------------------------------------------------------- |
-| `bun run dev`                        | Site + admin locally, shared local D1/R2, no Cloudflare           |
-| `bun run dev:site`                   | Site only, Astro dev server with HMR                              |
-| `bun run dev:cms`                    | Admin only, local bindings                                        |
-| `bun run admin:prod`                 | Admin on `wrangler dev --remote`, production content              |
-| `bun run setup`                      | Migrate the local D1 and import `content/`                        |
-| `bun run setup:remote`               | Create/select Cloudflare resources, configs, migrations, identity |
-| `bun run doctor`                     | Preflight; `-- --remote` checks the real resources                |
-| `bun run upgrade`                    | Diff this deployment against the upstream template                |
-| `bun run build:site`                 | The only deployable build                                         |
-| `bun run build:cms`                  | Admin build, verification only                                    |
-| `bun run check`                      | Biome + typecheck (both apps) + Vitest                            |
-| `bun run e2e`                        | Playwright end-to-end (workers booted)                            |
-| `bun run fonts`                      | Regenerate the committed font subsets from current content        |
-| `bun run deploy`                     | Guarded site deploy: checks, fonts, build, deploy, verify         |
-| `bun run migrate ../your-blog/files` | Import an existing Markdown blog into D1                          |
-| `bun run parity <old> <new>`         | Compare two sitemaps, URL by URL                                  |
-| `bun run content:sync`               | Mirror D1 text content into `content/`                            |
-| `bun run content:import`             | Restore that mirror into D1                                       |
-| `bun run export`                     | Download a zip export from the running CMS                        |
-| `bun run media:gc`                   | Delete media rows and R2 objects no article references            |
+| Command                              | What it does                                                             |
+| ------------------------------------ | ------------------------------------------------------------------------ |
+| `bun run dev`                        | Site + admin locally, shared local D1/R2, no Cloudflare                  |
+| `bun run dev:site`                   | Site only, Astro dev server with HMR                                     |
+| `bun run dev:cms`                    | Admin only, local bindings                                               |
+| `bun run admin:prod`                 | Admin on `wrangler dev --remote`, production content                     |
+| `bun run setup`                      | Migrate the local D1 and import `content/`                               |
+| `bun run setup:remote`               | Create/select Cloudflare resources, configs, migrations, identity        |
+| `bun run db:migrate:remote`          | Apply remote migrations (`--check` lists them, `--yes` skips the prompt) |
+| `bun run doctor`                     | Preflight; `-- --remote` checks login, D1, R2, migrations and identity   |
+| `bun run upgrade`                    | Diff this deployment against the upstream template                       |
+| `bun run build:site`                 | The only deployable build                                                |
+| `bun run build:cms`                  | Admin build, verification only                                           |
+| `bun run check`                      | Biome + typecheck (both apps) + Vitest                                   |
+| `bun run e2e`                        | Playwright end-to-end (workers booted)                                   |
+| `bun run fonts`                      | Regenerate the committed font subsets from current content               |
+| `bun run deploy`                     | Guarded site deploy: checks, fonts, build, deploy, verify                |
+| `bun run migrate ../your-blog/files` | Import an existing Markdown blog into D1                                 |
+| `bun run parity <old> <new>`         | Compare two sitemaps, URL by URL                                         |
+| `bun run content:sync`               | Mirror D1 text content into `content/`                                   |
+| `bun run content:import`             | Restore that mirror into D1                                              |
+| `bun run export`                     | Download a zip export from the running CMS                               |
+| `bun run media:gc`                   | Delete media rows and R2 objects no article references                   |
 
 ## Deployment
 

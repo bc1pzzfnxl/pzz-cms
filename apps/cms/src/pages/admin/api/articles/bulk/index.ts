@@ -75,9 +75,9 @@ export const POST: APIRoute = async ({ request, locals }) => {
         const existing = await content.getArticleById(id);
         await content.deleteArticle(id);
         if (existing) {
-          const base = siteUrl();
+          const base = await siteUrl(content);
           const task = (async () => {
-            await dispatchWebhookEvent(content, "article.deleted", articleWebhook(existing));
+            await dispatchWebhookEvent(content, "article.deleted", articleWebhook(existing, base));
             if (existing.status === "published") {
               await pingIndexNow(content, [`${base}/${existing.slug}/`], base);
             }

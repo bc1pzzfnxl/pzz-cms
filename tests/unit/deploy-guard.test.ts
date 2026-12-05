@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { configIssues, hasPendingMigrations, identityIssues } from "../../scripts/lib/deploy-guard";
+import {
+  configIssues,
+  configString,
+  deployScopeIssues,
+  hasPendingMigrations,
+  identityIssues,
+  r2BucketNames,
+} from "../../scripts/lib/deploy-guard";
 
 describe("deploy guards", () => {
   it("rejects placeholder configs", () => {
@@ -30,5 +37,29 @@ describe("deploy guards", () => {
     expect(identityIssues("https://example.com")).toHaveLength(1);
     expect(identityIssues("https://blog.example/blog")).toHaveLength(1);
     expect(identityIssues("https://blog.example")).toEqual([]);
+  });
+
+  it("reads a string field from a jsonc config", () => {
+    expect(
+      configString('{ "name": "mon-blog", // comment\n "bucket_name": "media" }', "name"),
+    ).toBe("mon-blog");
+    expect(configString('{ "bucket_name": "media" }', "missing")).toBeNull();
+  });
+
+  it("keeps the deploy scoped to apps/site", () => {
+    expect(deployScopeIssues('{ "name": "mon-blog" }', '{ "name": "mon-blog-local" }')).toEqual([]);
+    expect(
+      deployScopeIssues('{ "name": "mon-blog" }', '{ "name": "mon-blog" }').join(" "),
+    ).toContain("share the Worker name");
+    expect(deployScopeIssues('{ "name": "mon-blog", "main": "apps/cms/x" }').join(" ")).toContain(
+      "references the CMS",
+    );
+  });
+
+  it("parses the R2 bucket list", () => {
+    expect(
+      r2BucketNames("Listing buckets...\nname:           pzz-cms-media\nname: other\n"),
+    ).toEqual(["pzz-cms-media", "other"]);
+    expect(r2BucketNames("no buckets")).toEqual([]);
   });
 });

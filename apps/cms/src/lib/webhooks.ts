@@ -1,4 +1,3 @@
-import { env } from "cloudflare:workers";
 import type { Article, Content, Webhook } from "@pzz-cms/core";
 import { signWebhook } from "@pzz-cms/core";
 import type { ApiIssue } from "./api";
@@ -94,12 +93,11 @@ export function parseWebhookBody(
   return issues.length > 0 ? { issues } : { value };
 }
 
-export function siteUrl(): string {
-  return (env.SITE_PUBLIC_URL ?? "").replace(/\/+$/, "");
+export async function siteUrl(content: Content): Promise<string> {
+  return (await content.getSite()).url;
 }
 
-export function articleWebhook(article: Article, oldSlug?: string): WebhookArticle {
-  const base = siteUrl();
+export function articleWebhook(article: Article, base: string, oldSlug?: string): WebhookArticle {
   return {
     id: article.id,
     slug: article.slug,

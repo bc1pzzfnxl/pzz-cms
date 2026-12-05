@@ -59,10 +59,15 @@ reads the column first, then apply the migration, so the old worker never
 queries a column that is gone.
 
 ```bash
+bun run db:migrate:remote --check   # list pending, exit 1 when something is pending
 bunx wrangler d1 time-travel info DB --config apps/site/wrangler.jsonc
 bunx wrangler d1 export DB --remote --config apps/site/wrangler.jsonc --output=pre-migration.sql
-bunx wrangler d1 migrations apply DB --remote --config apps/site/wrangler.jsonc
+bun run db:migrate:remote           # warn, confirm, apply, verify
 ```
+
+`db:migrate:remote` uses `apps/site/wrangler.local.jsonc` when present, otherwise
+the committed config. `--check` is read-only; the guarded deploy refuses to
+upload while a migration is pending.
 
 ## Sync procedure
 
@@ -150,14 +155,13 @@ To develop the admin against real content without touching production:
   patched release yet).
 - The admin (`apps/cms`) does not exist in a deployment repository. To edit
   a deployment from a template clone:
-  1. Copy the deployment's real D1/R2 ids into a gitignored
-     `apps/cms/wrangler.local.jsonc` (the build reads it through the adapter's
-     `configPath`; the template file stays placeholders). Set the
-     `SITE_PUBLIC_URL` var to the deployment's public URL: the admin's
-     "see the site" link reads it (it cannot fall back to `site.ts`, which is
-     never synced into `apps/cms`).
-  2. `bunx wrangler login`, then `bun run dev:cms` (builds the admin and serves
-     it on `http://localhost:8788/admin/` with remote bindings to production).
+  1. Copy the deployment's real D1/R2 ids into gitignored local configs
+     (`apps/site/wrangler.local.jsonc`, `apps/cms/wrangler.local.jsonc`), or
+     run `bun run setup:remote`.
+  2. `bunx wrangler login`, then `bun run admin:prod` (builds the admin and
+     serves it on `http://localhost:8788/admin/` with remote bindings).
+     The identity, "View site" link and previews read `settings.site` from D1;
+     no `SITE_PUBLIC_URL` var is needed.
 
 ## Working in a private fork
 

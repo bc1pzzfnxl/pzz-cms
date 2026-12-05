@@ -230,7 +230,6 @@ writeFileSync(
     databaseName: d1.name,
     databaseId: d1.uuid,
     bucketName: bucket,
-    siteUrl: identity.url,
   }),
   "utf8",
 );

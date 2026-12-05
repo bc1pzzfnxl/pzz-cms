@@ -11,6 +11,7 @@ export const POST: APIRoute = async ({ params }) => {
 
   const content = createContent(env.DB);
   const hook = await content.getWebhookById(id);
+  const base = await siteUrl(content);
   if (!hook) return notFoundError("Webhook not found.");
 
   const result = await deliverWebhook(content, hook, "test", {
@@ -20,7 +21,7 @@ export const POST: APIRoute = async ({ params }) => {
       id: "test",
       slug: "test",
       title: "Test delivery",
-      url: `${siteUrl()}/test/`,
+      url: `${base}/test/`,
       status: "draft",
       publishedAt: null,
     },

@@ -25,6 +25,40 @@ export function hasPendingMigrations(output: string): boolean | null {
   return null;
 }
 
+/** First string value for a key in a Wrangler jsonc file. */
+export function configString(config: string, key: string): string | null {
+  const match = new RegExp(`"${key}"\\s*:\\s*"([^"]*)"`).exec(config);
+  return match ? (match[1] as string) : null;
+}
+
+/**
+ * The deploy only ever targets apps/site. The CMS is local-only, so it must
+ * never share the site Worker name and the site config must not reference it.
+ */
+export function deployScopeIssues(siteConfig: string, cmsConfig?: string): string[] {
+  const issues: string[] = [];
+  if (/apps[\\/]cms|@pzz-cms\/cms/.test(siteConfig)) {
+    issues.push("The site config references the CMS; only apps/site may deploy.");
+  }
+  const siteName = configString(siteConfig, "name");
+  if (!siteName) {
+    issues.push("The site config has no Worker name.");
+  } else if (cmsConfig) {
+    const cmsName = configString(cmsConfig, "name");
+    if (cmsName === siteName) {
+      issues.push(
+        `The CMS and the site share the Worker name (${siteName}); a site deploy would overwrite the CMS.`,
+      );
+    }
+  }
+  return issues;
+}
+
+/** Bucket names from `wrangler r2 bucket list`. */
+export function r2BucketNames(output: string): string[] {
+  return [...output.matchAll(/^name:\s+(\S+)/gm)].map((match) => match[1] as string);
+}
+
 /** The canonical URL must be a real origin, never the template default. */
 export function identityIssues(url: string): string[] {
   try {

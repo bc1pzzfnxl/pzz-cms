@@ -7,7 +7,16 @@
  * Exits non-zero on a blocking problem, with a line per check.
  */
 import { existsSync, readFileSync } from "node:fs";
-import { site } from "@pzz-cms/core";
+import { parseSiteConfig } from "@pzz-cms/core";
+import { d1Query } from "./lib/d1";
+import {
+  configIssues,
+  configString,
+  deployScopeIssues,
+  hasPendingMigrations,
+  identityIssues,
+  r2BucketNames,
+} from "./lib/deploy-guard";
 
 const remote = process.argv.includes("--remote");
 const errors: string[] = [];
@@ -50,26 +59,108 @@ const siteConfig = existsSync(siteConfigPath) ? readFileSync(siteConfigPath, "ut
 check(siteConfig.length > 0, `site config: ${siteConfigPath}`, "No site Wrangler config found.");
 
 if (remote) {
-  const placeholder = siteConfig.includes("00000000-0000-0000-0000-000000000000");
-  check(
-    !placeholder,
-    "site config has real IDs",
-    "apps/site/wrangler.jsonc still has placeholder IDs.",
-  );
-  check(
-    !site.url.includes("example.com"),
-    `site URL: ${site.url}`,
-    "site.url is still example.com; set the identity in the CMS or site.ts before deploying.",
-  );
+  const issues = configIssues(siteConfig, siteConfigPath);
+  check(issues.length === 0, `site config: ${siteConfigPath}`, issues.join(" "));
+
   const whoami = Bun.spawnSync(["bunx", "wrangler", "whoami"], {
     stdout: "pipe",
     stderr: "pipe",
+    stdin: "ignore",
   });
-  check(
-    whoami.exitCode === 0,
-    "Cloudflare session",
-    "Not logged in to Cloudflare: run `bunx wrangler login`.",
+  const loggedIn = whoami.exitCode === 0;
+  check(loggedIn, "Cloudflare session", "Not logged in to Cloudflare: run `bunx wrangler login`.");
+
+  if (loggedIn) {
+    try {
+      const rows = d1Query<{ ok: number }>("SELECT 1 AS ok", siteConfigPath);
+      check(rows[0]?.ok === 1, "D1 reachable (SELECT 1)", "D1 returned an unexpected result.");
+    } catch (error) {
+      errors.push(
+        `D1 unreachable: ${error instanceof Error ? error.message.split("\n")[0] : String(error)}`,
+      );
+    }
+
+    const migrations = Bun.spawnSync(
+      [
+        "bunx",
+        "wrangler",
+        "d1",
+        "migrations",
+        "list",
+        "DB",
+        "--remote",
+        "--config",
+        siteConfigPath,
+      ],
+      { stdout: "pipe", stderr: "pipe", stdin: "ignore" },
+    );
+    if (migrations.exitCode !== 0) {
+      errors.push(
+        `Could not list migrations: ${migrations.stderr.toString().trim().split("\n")[0]}`,
+      );
+    } else {
+      const pending = hasPendingMigrations(migrations.stdout.toString());
+      if (pending === null) {
+        errors.push("Unrecognized migration output.");
+      } else {
+        check(
+          !pending,
+          "no pending migrations",
+          "Remote migrations are pending: run `bun run db:migrate:remote`.",
+        );
+      }
+    }
+
+    try {
+      const rows = d1Query<{ value: string }>(
+        "SELECT value FROM settings WHERE key = 'site'",
+        siteConfigPath,
+      );
+      const identity = parseSiteConfig(rows[0]?.value ?? null);
+      const urlIssues = identityIssues(identity.url);
+      check(urlIssues.length === 0, `site URL: ${identity.url}`, urlIssues.join(" "));
+    } catch (error) {
+      errors.push(
+        `Could not read the identity from D1: ${
+          error instanceof Error ? error.message.split("\n")[0] : String(error)
+        }`,
+      );
+    }
+
+    const bucket = configString(siteConfig, "bucket_name");
+    if (!bucket) {
+      errors.push("The site config has no R2 bucket_name.");
+    } else {
+      const buckets = Bun.spawnSync(["bunx", "wrangler", "r2", "bucket", "list"], {
+        stdout: "pipe",
+        stderr: "pipe",
+        stdin: "ignore",
+      });
+      if (buckets.exitCode !== 0) {
+        errors.push(
+          `Could not list R2 buckets: ${buckets.stderr.toString().trim().split("\n")[0]}`,
+        );
+      } else {
+        const names = r2BucketNames(buckets.stdout.toString());
+        check(
+          names.includes(bucket),
+          `R2 bucket: ${bucket}`,
+          `The R2 bucket ${bucket} does not exist.`,
+        );
+      }
+    }
+  }
+
+  const cmsConfigPath = existsSync("apps/cms/wrangler.local.jsonc")
+    ? "apps/cms/wrangler.local.jsonc"
+    : existsSync("apps/cms/wrangler.jsonc")
+      ? "apps/cms/wrangler.jsonc"
+      : null;
+  const scopeIssues = deployScopeIssues(
+    siteConfig,
+    cmsConfigPath ? readFileSync(cmsConfigPath, "utf8") : undefined,
   );
+  check(scopeIssues.length === 0, "deploy scope: apps/site only", scopeIssues.join(" "));
 } else {
   for (const [port, label] of [
     [8787, "site"],

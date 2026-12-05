@@ -524,8 +524,8 @@ Notes from the build:
   - Guards: `beforeunload`, in-admin link interception, `BroadcastChannel` for a
     second tab on the same article. `Cmd/Ctrl+S` saves.
   - Preview: `POST /admin/api/articles/<id>/preview/` returns
-    `SITE_PUBLIC_URL/preview/<id>/?token=…`; the page reuses `ArticleView`, is
-    `noindex` and never enters the sitemap/RSS/`llms.txt`.
+    `<settings.site.url>/preview/<id>/?token=…`; the page reuses `ArticleView`,
+    is `noindex` and never enters the sitemap/RSS/`llms.txt`.
   - Export: `/admin/api/export/` (JSON) and `?format=zip` (Markdown + rows,
     media manifest without binaries), an **Export** button on the overview and
     `bun run export`.
