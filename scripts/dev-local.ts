@@ -11,15 +11,27 @@ import { existsSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const persist = ".wrangler/state";
-const siteConfig = "apps/site/wrangler.jsonc";
+const siteConfig = existsSync("apps/site/wrangler.local.jsonc")
+  ? "apps/site/wrangler.local.jsonc"
+  : "apps/site/wrangler.jsonc";
+const siteEnv = existsSync("apps/site/wrangler.local.jsonc")
+  ? { SITE_WRANGLER_CONFIG: "wrangler.local.jsonc" }
+  : {};
+const cmsEnv = existsSync("apps/cms/wrangler.local.jsonc")
+  ? { CMS_WRANGLER_CONFIG: "wrangler.local.jsonc" }
+  : {};
 const setupOnly = process.argv.includes("--setup-only");
 const wranglerBin = fileURLToPath(
   new URL("bin/wrangler.js", import.meta.resolve("wrangler/package.json")),
 );
 
-function run(args: string[], label: string): void {
+function run(args: string[], label: string, env: Record<string, string> = {}): void {
   console.log(`\n[dev] ${label}`);
-  const result = Bun.spawnSync(args, { stdout: "inherit", stderr: "inherit" });
+  const result = Bun.spawnSync(args, {
+    stdout: "inherit",
+    stderr: "inherit",
+    env: { ...process.env, ...env },
+  });
   if (result.exitCode !== 0) {
     throw new Error(`${label} failed (exit ${result.exitCode})`);
   }
@@ -99,8 +111,8 @@ if (setupOnly) {
   process.exit(0);
 }
 
-run(["bun", "run", "build:site"], "building the site");
-run(["bun", "run", "build:cms"], "building the CMS");
+run(["bun", "run", "build:site"], "building the site", siteEnv);
+run(["bun", "run", "build:cms"], "building the CMS", cmsEnv);
 
 async function ready(url: string): Promise<boolean> {
   try {

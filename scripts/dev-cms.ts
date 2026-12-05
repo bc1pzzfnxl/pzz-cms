@@ -6,16 +6,18 @@
  *
  * Local is the default so working on the admin never touches production data.
  */
+import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { $ } from "bun";
 import { watchFonts } from "./fonts-watch";
 
 const remote = process.argv.includes("--remote");
+const cmsLocal = existsSync("apps/cms/wrangler.local.jsonc");
 const wranglerBin = fileURLToPath(
   new URL("bin/wrangler.js", import.meta.resolve("wrangler/package.json")),
 );
 
-if (remote) {
+if (remote || cmsLocal) {
   await $`CMS_WRANGLER_CONFIG=wrangler.local.jsonc bun run --filter @pzz-cms/cms build`;
 } else {
   await $`bun run --filter @pzz-cms/cms build`;
