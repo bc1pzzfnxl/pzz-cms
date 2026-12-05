@@ -1,0 +1,313 @@
+---
+import { env } from "cloudflare:workers";
+import { createContent } from "@pzz-cms/core";
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+
+const content = createContent(env.DB);
+const [hooks, indexNowKey] = await Promise.all([
+  content.listWebhooks(),
+  content.getSetting("indexnow_key"),
+]);
+const deliveries = new Map(
+  await Promise.all(
+    hooks.map(async (hook) => [hook.id, await content.listWebhookDeliveries(hook.id)] as const),
+  ),
+);
+
+const EVENTS = [
+  "article.published",
+  "article.unpublished",
+  "article.deleted",
+  "article.renamed",
+];
+
+const siteUrl = (env.SITE_PUBLIC_URL ?? "").replace(/\/+$/, "");
+const formatDateTime = (value: string | null) => {
+  if (!value) return "never";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? value
+    : new Intl.DateTimeFormat("en", {
+        day: "numeric",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+      }).format(date);
+};
+---
+
+<AdminLayout title="Webhooks">
+    <div class="mb-7">
+        <h1 class="text-[24px] font-semibold tracking-tight">Webhooks</h1>
+        <p class="mt-1 text-sm text-muted-foreground">
+            One signed POST per event, so Discord, a cross-posting relay, a cache purge or a
+            rebuild can react without polling.
+        </p>
+    </div>
+
+    <div class="card mb-4 p-6">
+        <div class="flex items-start justify-between gap-4">
+            <div>
+                <div class="text-[15px] font-medium">IndexNow</div>
+                <p class="mt-1 max-w-[620px] text-[13px] text-muted-foreground">
+                    Pings Bing and Yandex on publish, rename and unpublish. The site serves the key
+                    at <code class="font-mono">/{indexNowKey ?? "<key>"}.txt</code>, which proves the
+                    domain ownership.
+                </p>
+            </div>
+            <div class="flex shrink-0 gap-2">
+                {indexNowKey ? (
+                    <>
+                        <button type="button" class="btn btn-outline btn-sm" data-indexnow-generate>
+                            Rotate key
+                        </button>
+                        <button type="button" class="btn btn-ghost btn-sm" data-indexnow-disable>
+                            Disable
+                        </button>
+                    </>
+                ) : (
+                    <button type="button" class="btn btn-primary btn-sm" data-indexnow-generate>
+                        Generate key
+                    </button>
+                )}
+            </div>
+        </div>
+        {indexNowKey ? (
+            <div class="mt-4 flex flex-wrap items-center gap-2 text-[13px]">
+                <span class="badge badge-published">active</span>
+                <code class="rounded-md border px-2 py-1 font-mono text-xs">{indexNowKey}</code>
+                <a
+                    class="text-xs underline"
+                    href={`${siteUrl}/${indexNowKey}.txt`}
+                    target="_blank"
+                    rel="noreferrer"
+                >
+                    Open the key file
+                </a>
+            </div>
+        ) : (
+            <p class="mt-3 text-[13px] text-muted-foreground">
+                No key yet: nothing is sent to search engines.
+            </p>
+        )}
+    </div>
+
+    <div class="card mb-4 p-6">
+        <div class="text-[15px] font-medium">New webhook</div>
+        <form class="mt-4 space-y-4" data-webhook-form>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="field-label" for="hook-name">Name</label>
+                    <input id="hook-name" name="name" class="input" placeholder="Discord — new posts" required />
+                </div>
+                <div>
+                    <label class="field-label" for="hook-url">URL</label>
+                    <input id="hook-url" name="url" class="input" placeholder="https://…" required />
+                </div>
+            </div>
+            <div>
+                <label class="field-label" for="hook-secret">Secret (8+ characters, used for the HMAC)</label>
+                <input id="hook-secret" name="secret" class="input font-mono" placeholder="a long random string" required />
+            </div>
+            <div>
+                <div class="field-label">Events</div>
+                <div class="flex flex-wrap gap-x-5 gap-y-2 text-[13px]">
+                    {EVENTS.map((event) => (
+                        <label class="flex items-center gap-2">
+                            <input type="checkbox" name="events" value={event} class="h-4 w-4" />
+                            <span class="font-mono text-xs">{event}</span>
+                        </label>
+                    ))}
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm">Create webhook</button>
+        </form>
+    </div>
+
+    {
+        hooks.length > 0 ? (
+            <div class="space-y-3">
+                {hooks.map((hook) => (
+                    <div class="card p-5" data-hook={hook.id}>
+                        <div class="flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <span class="font-medium">{hook.name}</span>
+                                    {hook.active ? (
+                                        <span class="badge badge-published">active</span>
+                                    ) : (
+                                        <span class="badge badge-draft">disabled</span>
+                                    )}
+                                </div>
+                                <div class="mt-1 break-all font-mono text-xs text-muted-foreground">
+                                    {hook.url}
+                                </div>
+                                <div class="mt-1 font-mono text-[11px] text-muted-foreground">
+                                    secret: {hook.secret}
+                                </div>
+                            </div>
+                            <div class="flex shrink-0 gap-2">
+                                <button
+                                    type="button"
+                                    class="btn btn-outline btn-sm"
+                                    data-hook-action="test"
+                                    data-hook-id={hook.id}
+                                >
+                                    Test
+                                </button>
+                                <button
+                                    type="button"
+                                    class="btn btn-ghost btn-sm"
+                                    data-hook-action="toggle"
+                                    data-hook-id={hook.id}
+                                    data-next={hook.active ? "false" : "true"}
+                                >
+                                    {hook.active ? "Disable" : "Enable"}
+                                </button>
+                                <button
+                                    type="button"
+                                    class="btn btn-ghost btn-sm text-destructive"
+                                    data-hook-action="delete"
+                                    data-hook-id={hook.id}
+                                >
+                                    Delete
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="mt-3 flex flex-wrap gap-1.5">
+                            {hook.events.map((event) => (
+                                <span class="badge badge-cat font-mono text-[11px]">{event}</span>
+                            ))}
+                        </div>
+
+                        <div class="mt-3 flex flex-wrap items-center gap-3 text-[12.5px] text-muted-foreground">
+                            <span>
+                                Last delivery:
+                                {" "}
+                                {hook.lastStatus
+                                    ? `HTTP ${hook.lastStatus}`
+                                    : hook.lastError
+                                      ? hook.lastError
+                                      : "never"}
+                            </span>
+                            <span>{formatDateTime(hook.lastTriggeredAt)}</span>
+                        </div>
+
+                        {(() => {
+                            const rows = deliveries.get(hook.id) ?? [];
+                            return rows.length > 0 ? (
+                                <ul class="mt-3 divide-y border-t pt-1 text-[12.5px]">
+                                    {rows.slice(0, 3).map((row) => (
+                                        <li class="flex items-center gap-3 py-1.5">
+                                            <span class="font-mono text-[11px]">{row.event}</span>
+                                            <span class="ml-auto text-muted-foreground">
+                                                {row.status ? `HTTP ${row.status}` : row.error}
+                                            </span>
+                                            <span class="text-muted-foreground">
+                                                {formatDateTime(row.createdAt)}
+                                            </span>
+                                        </li>
+                                    ))}
+                                </ul>
+                            ) : null;
+                        })()}
+                    </div>
+                ))}
+            </div>
+        ) : (
+            <p class="text-sm text-muted-foreground">
+                No webhook yet. Discord and Slack accept their own webhook URLs; Bluesky or Mastodon
+                need a small relay that holds the credentials.
+            </p>
+        )
+    }
+
+    <script>
+        const toast = (message: string) =>
+            (window as Window & { toast?: (message: string) => void }).toast?.(message);
+
+        const form = document.querySelector("[data-webhook-form]") as HTMLFormElement | null;
+        form?.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            const data = new FormData(form);
+            const res = await fetch("/admin/api/webhooks/", {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({
+                    name: data.get("name"),
+                    url: data.get("url"),
+                    secret: data.get("secret"),
+                    events: data.getAll("events"),
+                }),
+            });
+            if (!res.ok) {
+                const body = (await res.json().catch(() => null)) as {
+                    error?: { message?: string };
+                } | null;
+                toast(body?.error?.message ?? "Could not create the webhook.");
+                return;
+            }
+            window.location.reload();
+        });
+
+        for (const button of document.querySelectorAll<HTMLButtonElement>("[data-hook-action]")) {
+            button.addEventListener("click", async () => {
+                const id = button.dataset.hookId;
+                const action = button.dataset.hookAction;
+                if (!id || !action) return;
+                if (action === "delete" && !window.confirm("Delete this webhook and its log?")) {
+                    return;
+                }
+
+                let res: Response;
+                if (action === "test") {
+                    res = await fetch(`/admin/api/webhooks/${id}/test/`, { method: "POST" });
+                } else if (action === "delete") {
+                    res = await fetch(`/admin/api/webhooks/${id}/`, { method: "DELETE" });
+                } else {
+                    res = await fetch(`/admin/api/webhooks/${id}/`, {
+                        method: "PUT",
+                        headers: { "content-type": "application/json" },
+                        body: JSON.stringify({ active: button.dataset.next === "true" }),
+                    });
+                }
+
+                if (!res.ok) {
+                    const body = (await res.json().catch(() => null)) as {
+                        error?: { message?: string };
+                    } | null;
+                    toast(body?.error?.message ?? "The webhook request failed.");
+                    return;
+                }
+
+                if (action === "test") {
+                    const result = (await res.json()) as { status: number | null; error: string | null };
+                    toast(
+                        result.status
+                            ? `Delivered: HTTP ${result.status}`
+                            : `Failed: ${result.error ?? "network error"}`,
+                    );
+                    window.location.reload();
+                    return;
+                }
+                window.location.reload();
+            });
+        }
+
+        document
+            .querySelector("[data-indexnow-generate]")
+            ?.addEventListener("click", async () => {
+                const res = await fetch("/admin/api/indexnow/", { method: "POST" });
+                if (res.ok) window.location.reload();
+            });
+
+        document
+            .querySelector("[data-indexnow-disable]")
+            ?.addEventListener("click", async () => {
+                if (!window.confirm("Disable IndexNow and delete the key?")) return;
+                const res = await fetch("/admin/api/indexnow/", { method: "DELETE" });
+                if (res.ok) window.location.reload();
+            });
+    </script>
+</AdminLayout>

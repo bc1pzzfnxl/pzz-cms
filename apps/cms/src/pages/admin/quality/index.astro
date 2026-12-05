@@ -1,0 +1,235 @@
+---
+import { env } from "cloudflare:workers";
+import { createContent } from "@pzz-cms/core";
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import { buildQualityReport } from "../../../lib/quality";
+
+const content = createContent(env.DB);
+const report = await buildQualityReport(content);
+
+const articlesWithIssues = report.articles.filter((article) => article.issues.length > 0);
+const severityRank = { error: 0, warning: 1, info: 2 } as const;
+const counts = { error: 0, warning: 0, info: 0 };
+for (const article of report.articles) {
+  for (const issue of article.issues) counts[issue.severity] += 1;
+}
+
+const severityClass = {
+  error: "text-destructive",
+  warning: "text-amber-600",
+  info: "text-muted-foreground",
+} as const;
+---
+
+<AdminLayout title="Quality">
+    <div class="mb-7">
+        <h1 class="text-[24px] font-semibold tracking-tight">Quality</h1>
+        <p class="mt-1 text-sm text-muted-foreground">
+            An AST pass over every article body: metadata lengths, the single-H1 rule, heading
+            order, image alt text, link labels and internal links that point nowhere.
+        </p>
+    </div>
+
+    <div class="mb-4 grid grid-cols-4 gap-3" data-testid="quality-report">
+        <div class="card p-4">
+            <div class="text-[12px] uppercase tracking-wide text-muted-foreground">Articles</div>
+            <div class="mt-1 text-[22px] font-semibold tabular-nums">{report.articles.length}</div>
+        </div>
+        <div class="card p-4">
+            <div class="text-[12px] uppercase tracking-wide text-muted-foreground">Errors</div>
+            <div class="mt-1 text-[22px] font-semibold tabular-nums text-destructive">
+                {counts.error}
+            </div>
+        </div>
+        <div class="card p-4">
+            <div class="text-[12px] uppercase tracking-wide text-muted-foreground">Warnings</div>
+            <div class="mt-1 text-[22px] font-semibold tabular-nums text-amber-600">
+                {counts.warning}
+            </div>
+        </div>
+        <div class="card p-4">
+            <div class="text-[12px] uppercase tracking-wide text-muted-foreground">
+                Broken links
+            </div>
+            <div class="mt-1 text-[22px] font-semibold tabular-nums">{report.brokenLinks.length}</div>
+        </div>
+    </div>
+
+    <div class="card mb-4 overflow-hidden" data-testid="lint-issues">
+        <div class="border-b px-5 py-3 text-[15px] font-medium">Content lint</div>
+        {
+            articlesWithIssues.length > 0 ? (
+                <ul class="divide-y">
+                    {articlesWithIssues.map((article) => (
+                        <li class="px-5 py-3">
+                            <div class="flex flex-wrap items-baseline gap-2">
+                                <a
+                                    href={`/admin/${article.id}`}
+                                    class="text-[13.5px] font-medium hover:underline"
+                                >
+                                    {article.title}
+                                </a>
+                                <span class="badge badge-draft">{article.status}</span>
+                                <span class="font-mono text-[11px] text-muted-foreground">
+                                    /{article.slug}/
+                                </span>
+                            </div>
+                            <ul class="mt-1.5 space-y-0.5">
+                                {article.issues
+                                    .slice()
+                                    .sort((a, b) => severityRank[a.severity] - severityRank[b.severity])
+                                    .map((issue) => (
+                                        <li class="flex items-baseline gap-2 text-[12.5px]">
+                                            <span
+                                                class={`w-[58px] shrink-0 font-mono text-[10.5px] uppercase ${severityClass[issue.severity]}`}
+                                            >
+                                                {issue.severity}
+                                            </span>
+                                            <span class="text-muted-foreground">{issue.message}</span>
+                                        </li>
+                                    ))}
+                            </ul>
+                        </li>
+                    ))}
+                </ul>
+            ) : (
+                <p class="p-5 text-sm text-muted-foreground">No issue found.</p>
+            )
+        }
+    </div>
+
+    <div class="card mb-4 overflow-hidden" data-testid="broken-links">
+        <div class="flex items-baseline justify-between border-b px-5 py-3">
+            <div class="text-[15px] font-medium">Internal links</div>
+            <div class="text-[12.5px] text-muted-foreground">
+                {report.brokenLinks.length} broken
+            </div>
+        </div>
+        {
+            report.brokenLinks.length > 0 ? (
+                <table class="w-full text-left text-[13px]">
+                    <thead class="border-b bg-muted/50 text-[12px] uppercase tracking-wide text-muted-foreground">
+                        <tr>
+                            <th class="px-5 py-2.5 font-medium">Article</th>
+                            <th class="px-5 py-2.5 font-medium">Link</th>
+                            <th class="px-5 py-2.5 font-medium">Text</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y">
+                        {report.brokenLinks.map((link) => (
+                            <tr>
+                                <td class="px-5 py-2.5 font-mono text-xs">/{link.articleSlug}/</td>
+                                <td class="px-5 py-2.5 font-mono text-xs">{link.path}</td>
+                                <td class="px-5 py-2.5 text-muted-foreground">{link.text || "—"}</td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            ) : (
+                <p class="p-5 text-sm text-muted-foreground">
+                    Every internal link resolves to an article, document, category or static route.
+                </p>
+            )
+        }
+    </div>
+
+    <div class="card overflow-hidden">
+        <div class="flex items-center justify-between border-b px-5 py-3">
+            <div>
+                <div class="text-[15px] font-medium">External links</div>
+                <div class="text-[12.5px] text-muted-foreground">
+                    Checked on demand, five seconds each. Private hosts are skipped.
+                </div>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm" data-check-external>
+                Check external links
+            </button>
+        </div>
+        {
+            report.externalLinks.length > 0 ? (
+                <table class="w-full text-left text-[13px]">
+                    <thead class="border-b bg-muted/50 text-[12px] uppercase tracking-wide text-muted-foreground">
+                        <tr>
+                            <th class="px-5 py-2.5 font-medium">URL</th>
+                            <th class="px-5 py-2.5 font-medium">Cited by</th>
+                            <th class="px-5 py-2.5 text-right font-medium">Result</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y">
+                        {report.externalLinks.map((link) => (
+                            <tr data-external-row={link.href}>
+                                <td class="px-5 py-2.5 font-mono text-xs">{link.href}</td>
+                                <td class="px-5 py-2.5 text-muted-foreground">
+                                    {link.articles.length} article{link.articles.length === 1
+                                        ? ""
+                                        : "s"}
+                                </td>
+                                <td
+                                    class="px-5 py-2.5 text-right font-mono text-xs text-muted-foreground"
+                                    data-external-status
+                                >
+                                    not checked
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            ) : (
+                <p class="p-5 text-sm text-muted-foreground">No external link yet.</p>
+            )
+        }
+    </div>
+
+    <script>
+        const button = document.querySelector("[data-check-external]") as HTMLButtonElement | null;
+        button?.addEventListener("click", async () => {
+            const rows = [...document.querySelectorAll<HTMLTableRowElement>("[data-external-row]")];
+            const urls = rows.map((row) => row.dataset.externalRow).filter(Boolean) as string[];
+            if (urls.length === 0) return;
+
+            button.disabled = true;
+            button.textContent = "Checking…";
+            for (const row of rows) {
+                const cell = row.querySelector<HTMLElement>("[data-external-status]");
+                if (cell) cell.textContent = "…";
+            }
+
+            const response = await fetch("/admin/api/quality/links/", {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ urls }),
+            });
+            if (!response.ok) {
+                button.disabled = false;
+                button.textContent = "Check external links";
+                const body = (await response.json().catch(() => null)) as {
+                    error?: { message?: string };
+                } | null;
+                (window as Window & { toast?: (message: string) => void }).toast?.(
+                    body?.error?.message ?? "The check failed.",
+                );
+                return;
+            }
+
+            const results = (await response.json()) as {
+                url: string;
+                status: number | null;
+                error: string | null;
+            }[];
+            for (const result of results) {
+                const row = document.querySelector<HTMLElement>(
+                    `[data-external-row="${CSS.escape(result.url)}"]`,
+                );
+                const cell = row?.querySelector<HTMLElement>("[data-external-status]");
+                if (!cell) continue;
+                cell.textContent = result.status ? `HTTP ${result.status}` : (result.error ?? "failed");
+                cell.className =
+                    result.status && result.status < 400
+                        ? "px-5 py-2.5 text-right font-mono text-xs text-emerald-600"
+                        : "px-5 py-2.5 text-right font-mono text-xs text-destructive";
+            }
+            button.disabled = false;
+            button.textContent = "Check external links";
+        });
+    </script>
+</AdminLayout>

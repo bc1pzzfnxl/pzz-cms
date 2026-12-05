@@ -1,0 +1,59 @@
+---
+import { env } from "cloudflare:workers";
+import { createContent } from "@pzz-cms/core";
+import { mediaPublicPath, MEDIA_SIZES, mediaSrcSet } from "@pzz-cms/core";
+import { absoluteUrl, site } from "@pzz-cms/core";
+import ArticleView from "../../components/ArticleView.astro";
+import MainLayout from "../../layouts/MainLayout.astro";
+
+/**
+ * Draft preview (ADR 0010). The token is a bearer secret generated from the
+ * admin; the article is read whatever its status, and the page is noindex.
+ */
+const content = createContent(env.DB);
+const id = Astro.params.id ?? "";
+const token = Astro.url.searchParams.get("token") ?? "";
+
+const article = await content.getPreviewArticle(id, token);
+
+if (!article) {
+  Astro.response.status = 404;
+}
+
+const cover = article?.ogImageKey ? await content.getMediaByKey(article.ogImageKey) : null;
+const category = article?.categoryId ? await content.getCategoryById(article.categoryId) : null;
+const coverSrcSet =
+  article?.ogImageKey && cover?.width ? mediaSrcSet(article.ogImageKey, cover.width) : null;
+const image = article?.ogImageKey
+  ? absoluteUrl(site.url, mediaPublicPath(article.ogImageKey))
+  : site.defaultCover;
+---
+
+{
+    article ? (
+        <MainLayout
+            title={article.title}
+            description={article.description || undefined}
+            ogType="article"
+            image={image}
+            imageSrcSet={coverSrcSet ?? undefined}
+            imageSizes={coverSrcSet ? MEDIA_SIZES : undefined}
+            noindex
+        >
+            <ArticleView
+                article={article}
+                cover={cover}
+                category={category}
+                content={content}
+                preview
+            />
+        </MainLayout>
+    ) : (
+        <MainLayout title="Preview not found" noindex>
+            <article>
+                <h1>Preview not found</h1>
+                <p>This preview link is invalid or has been revoked.</p>
+            </article>
+        </MainLayout>
+    )
+}

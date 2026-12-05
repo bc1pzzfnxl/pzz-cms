@@ -1,0 +1,316 @@
+---
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+---
+
+<AdminLayout title="Content files">
+    <div class="mb-7">
+        <h1 class="text-[24px] font-semibold tracking-tight">Content files</h1>
+        <p class="mt-1 max-w-[720px] text-sm text-muted-foreground">
+            Import Markdown files without a terminal. A new file becomes a live page, with its SEO
+            frontmatter, its route, the sitemap and the LLM feeds; an existing slug is updated. The
+            download gives you the exact <code class="font-mono">content/</code> mirror to commit.
+        </p>
+    </div>
+
+    <div class="card mb-4 p-6">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+                <div class="text-[15px] font-medium">Import Markdown</div>
+                <p class="mt-1 max-w-[620px] text-[13px] text-muted-foreground">
+                    Drop one or more <code class="font-mono">.md</code>/<code class="font-mono">.mdx</code>
+                    files, or choose them. Nothing is written until you confirm the preview. Metadata
+                    lives in the frontmatter: <code class="font-mono">title</code>,
+                    <code class="font-mono">slug</code>, <code class="font-mono">metaTitle</code>,
+                    <code class="font-mono">canonical</code>, <code class="font-mono">noindex</code>…
+                </p>
+            </div>
+            <label class="btn btn-primary btn-sm cursor-pointer" data-drop-label>
+                Choose files
+                <input
+                    type="file"
+                    accept=".md,.mdx,text/markdown"
+                    multiple
+                    data-testid="file-input"
+                    class="hidden"
+                />
+            </label>
+        </div>
+
+        <div
+            class="mt-4 rounded-lg border border-dashed px-4 py-8 text-center text-[13px] text-muted-foreground"
+            data-drop-zone
+        >
+            Drop Markdown files here
+        </div>
+
+        <div class="mt-4 hidden" data-preview>
+            <div class="mb-2 text-[13px] text-muted-foreground" data-preview-summary></div>
+            <div class="overflow-hidden rounded-md border">
+                <table class="w-full text-left text-[13px]">
+                    <thead class="border-b bg-muted/50 text-[11px] uppercase tracking-wide text-muted-foreground">
+                        <tr>
+                            <th class="px-3 py-2 font-medium">File</th>
+                            <th class="px-3 py-2 font-medium">Title</th>
+                            <th class="px-3 py-2 font-medium">Slug</th>
+                            <th class="px-3 py-2 font-medium">Action</th>
+                            <th class="px-3 py-2 font-medium">Notes</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y" data-preview-body></tbody>
+                </table>
+            </div>
+            <div class="mt-3 flex items-center gap-2">
+                <button type="button" class="btn btn-primary btn-sm" data-commit disabled>
+                    Import
+                </button>
+                <button type="button" class="btn btn-ghost btn-sm" data-reset>Clear</button>
+                <span class="text-[12px] text-muted-foreground">
+                    A published article fires webhooks and IndexNow.
+                </span>
+            </div>
+        </div>
+
+        <div class="mt-4 hidden" data-results></div>
+    </div>
+
+    <div class="card p-6">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+                <div class="text-[15px] font-medium">Git mirror</div>
+                <p class="mt-1 max-w-[620px] text-[13px] text-muted-foreground">
+                    Download <code class="font-mono">content/articles/*.mdx</code>,
+                    <code class="font-mono">categories.json</code>, <code class="font-mono">media.json</code>
+                    and <code class="font-mono">manifest.json</code>. Unzip it at the root of the
+                    deployment repository and commit. <strong>Includes drafts:</strong> only do this in
+                    a private repository.
+                </p>
+            </div>
+            <a class="btn btn-outline btn-sm shrink-0" href="/admin/api/mirror/" data-testid="mirror-download">
+                Download mirror
+            </a>
+        </div>
+        <p class="mt-3 text-[12.5px] text-muted-foreground">
+            Editing in VS Code or Obsidian instead? Run
+            <code class="font-mono">bun run content:watch</code> and save the file; it does the same
+            import continuously. This page is the no-terminal path.
+        </p>
+    </div>
+
+    <script>
+        import { mdxComponents, renderMdxToHtml } from "@pzz-cms/core";
+        import { parseArticleMirror } from "@pzz-cms/core/mirror";
+
+        interface ImportResult {
+            file: string;
+            ok: boolean;
+            action?: string;
+            id?: string;
+            slug?: string;
+            title?: string;
+            status?: string;
+            error?: string;
+            warnings?: { severity: string; message: string }[];
+        }
+
+        const input = document.querySelector<HTMLInputElement>("[data-testid='file-input']");
+        const dropZone = document.querySelector<HTMLElement>("[data-drop-zone]");
+        const preview = document.querySelector<HTMLElement>("[data-preview]");
+        const previewBody = document.querySelector<HTMLElement>("[data-preview-body]");
+        const previewSummary = document.querySelector<HTMLElement>("[data-preview-summary]");
+        const commit = document.querySelector<HTMLButtonElement>("[data-commit]");
+        const reset = document.querySelector<HTMLButtonElement>("[data-reset]");
+        const results = document.querySelector<HTMLElement>("[data-results]");
+
+        let pending: { name: string; raw: string; bodyHtml?: string }[] = [];
+
+        const toast = (message: string) =>
+            (window as Window & { toast?: (message: string) => void }).toast?.(message);
+
+        const actionBadge = (action?: string) => {
+            const label = action ?? "error";
+            const color =
+                label === "created"
+                    ? "text-emerald-600"
+                    : label === "renamed"
+                        ? "text-amber-600"
+                        : label === "error"
+                            ? "text-destructive"
+                            : "text-muted-foreground";
+            return `<span class="font-mono text-[11px] ${color}">${label}</span>`;
+        };
+
+        const renderResults = (items: ImportResult[], imported: boolean) => {
+            if (!results) return;
+            results.classList.remove("hidden");
+            results.replaceChildren();
+            const title = document.createElement("div");
+            title.className = "mb-2 text-[13px] font-medium";
+            title.textContent = imported ? "Import result" : "Preview";
+            results.appendChild(title);
+
+            const list = document.createElement("ul");
+            list.className = "divide-y rounded-md border text-[13px]";
+            for (const item of items) {
+                const row = document.createElement("li");
+                row.className = "flex flex-wrap items-baseline gap-2 px-3 py-2";
+                const name = document.createElement("span");
+                name.className = "font-mono text-[11.5px]";
+                name.textContent = item.file;
+                const action = document.createElement("span");
+                action.innerHTML = actionBadge(item.ok ? item.action : "error");
+                const detail = document.createElement("span");
+                detail.className = "text-muted-foreground";
+                detail.textContent = item.ok
+                    ? `/${item.slug ?? ""}/ ${item.status ?? ""}${
+                          item.warnings?.length
+                              ? ` · ${item.warnings.length} warning${item.warnings.length === 1 ? "" : "s"}`
+                              : ""
+                      }`
+                    : (item.error ?? "Import failed.");
+                row.append(name, action, detail);
+                list.appendChild(row);
+            }
+            results.appendChild(list);
+        };
+
+        const resetState = () => {
+            pending = [];
+            preview?.classList.add("hidden");
+            results?.classList.add("hidden");
+            if (input) input.value = "";
+            if (previewBody) previewBody.replaceChildren();
+            if (commit) commit.disabled = true;
+        };
+
+        const previewFiles = async (files: FileList | File[]) => {
+            const chosen = [...files].filter((file) => /\.mdx?$/i.test(file.name));
+            if (chosen.length === 0) {
+                toast("Choose a .md or .mdx file.");
+                return;
+            }
+            pending = await Promise.all(
+                chosen.map(async (file) => ({ name: file.name, raw: await file.text() })),
+            );
+
+            const response = await fetch("/admin/api/import/?dry=1", {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ files: pending }),
+            });
+            const body = (await response.json().catch(() => null)) as {
+                results?: ImportResult[];
+                error?: { message?: string };
+            } | null;
+            if (!response.ok || !body?.results) {
+                toast(body?.error?.message ?? "Could not read those files.");
+                return;
+            }
+
+            preview?.classList.remove("hidden");
+            results?.classList.add("hidden");
+            if (previewSummary) {
+                const ok = body.results.filter((item) => item.ok).length;
+                previewSummary.textContent = `${ok}/${body.results.length} file(s) ready`;
+            }
+            if (previewBody) {
+                previewBody.replaceChildren();
+                for (const item of body.results) {
+                    const row = document.createElement("tr");
+                    const cells = [
+                        item.file,
+                        item.title ?? "—",
+                        item.slug ? `/${item.slug}/` : "—",
+                        item.ok ? (item.action ?? "") : "error",
+                        item.ok
+                            ? item.warnings?.map((warning) => warning.message).join(" · ") ||
+                              "No warning"
+                            : (item.error ?? ""),
+                    ];
+                    for (const [index, value] of cells.entries()) {
+                        const cell = document.createElement("td");
+                        cell.className =
+                            index === 0 || index === 2
+                                ? "px-3 py-2 font-mono text-[11.5px]"
+                                : "px-3 py-2 text-muted-foreground";
+                        cell.textContent = value;
+                        row.appendChild(cell);
+                    }
+                    previewBody.appendChild(row);
+                }
+            }
+            if (commit) commit.disabled = !body.results.some((item) => item.ok);
+        };
+
+        input?.addEventListener("change", () => {
+            if (input.files) void previewFiles(input.files);
+        });
+
+        for (const event of ["dragenter", "dragover"]) {
+            dropZone?.addEventListener(event, (dragEvent) => {
+                dragEvent.preventDefault();
+                dropZone.classList.add("border-primary");
+            });
+        }
+        for (const event of ["dragleave", "drop"]) {
+            dropZone?.addEventListener(event, (dragEvent) => {
+                dragEvent.preventDefault();
+                dropZone.classList.remove("border-primary");
+            });
+        }
+        dropZone?.addEventListener("drop", (dragEvent) => {
+            const files = dragEvent.dataTransfer?.files;
+            if (files) void previewFiles(files);
+        });
+
+        commit?.addEventListener("click", async () => {
+            if (pending.length === 0) return;
+            commit.disabled = true;
+            commit.textContent = "Compiling…";
+            const compiled: typeof pending = [];
+            const failures: string[] = [];
+            for (const file of pending) {
+                try {
+                    const parsed = parseArticleMirror(file.raw, file.name.replace(/\.mdx?$/i, ""));
+                    compiled.push({
+                        ...file,
+                        bodyHtml: await renderMdxToHtml(parsed.bodyMdx, mdxComponents),
+                    });
+                } catch (error) {
+                    failures.push(
+                        `${file.name}: ${error instanceof Error ? error.message : String(error)}`,
+                    );
+                }
+            }
+            if (failures.length > 0) {
+                toast(failures[0] ?? "Could not compile the files.");
+                commit.textContent = "Import";
+                commit.disabled = false;
+                return;
+            }
+
+            commit.textContent = "Importing…";
+            const response = await fetch("/admin/api/import/", {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ files: compiled }),
+            });
+            const body = (await response.json().catch(() => null)) as {
+                results?: ImportResult[];
+                error?: { message?: string };
+            } | null;
+            commit.textContent = "Import";
+            if (!response.ok || !body?.results) {
+                toast(body?.error?.message ?? "The import failed.");
+                commit.disabled = false;
+                return;
+            }
+            preview?.classList.add("hidden");
+            renderResults(body.results, true);
+            const imported = body.results.filter((item) => item.ok && item.action !== "unchanged");
+            toast(`${imported.length} file(s) imported.`);
+            pending = [];
+        });
+
+        reset?.addEventListener("click", resetState);
+    </script>
+</AdminLayout>

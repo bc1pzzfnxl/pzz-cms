@@ -1,0 +1,82 @@
+---
+import { env } from "cloudflare:workers";
+import { createContent } from "@pzz-cms/core";
+import DocumentUpload from "../../../components/admin/DocumentUpload";
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+
+const content = createContent(env.DB);
+const documents = await content.listDocuments();
+
+const formatDate = (dateStr: string | null) => {
+  if (!dateStr) return "";
+  const date = new Date(dateStr);
+  return Number.isNaN(date.getTime())
+    ? dateStr
+    : new Intl.DateTimeFormat("en", { day: "numeric", month: "short", year: "numeric" }).format(date);
+};
+
+const published = documents.filter((document) => document.status === "published").length;
+const drafts = documents.length - published;
+---
+
+<AdminLayout title="Documents">
+    <div class="mb-7 flex items-end justify-between gap-4">
+        <div>
+            <h1 class="text-[24px] font-semibold tracking-tight">Documents</h1>
+            <p class="mt-1 text-sm text-muted-foreground">
+                JSON pages (not articles) · {documents.length} documents · {drafts} draft(s)
+            </p>
+        </div>
+        <DocumentUpload client:load />
+    </div>
+
+    <div class="card overflow-hidden">
+        {
+            documents.length > 0 ? (
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Title</th>
+                            <th>Slug</th>
+                            <th>Status</th>
+                            <th>Updated</th>
+                            <th class="w-[100px]" />
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {documents.map((document) => (
+                            <tr>
+                                <td>
+                                    <a href={`/admin/documents/${document.id}`} class="font-medium hover:underline">
+                                        {document.title}
+                                    </a>
+                                </td>
+                                <td class="font-mono text-xs text-muted-foreground">/{document.slug}/</td>
+                                <td>
+                                    {document.status === "published" ? (
+                                        <span class="badge badge-published">published</span>
+                                    ) : (
+                                        <span class="badge badge-draft">draft</span>
+                                    )}
+                                </td>
+                                <td class="text-muted-foreground">{formatDate(document.updatedAt)}</td>
+                                <td class="text-right">
+                                    <a href={`/admin/documents/${document.id}`} class="btn btn-ghost btn-sm">
+                                        Edit
+                                    </a>
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            ) : (
+                <p class="p-6 text-sm text-muted-foreground">No documents. Import a .json file.</p>
+            )
+        }
+    </div>
+
+    <p class="mt-3 text-[13px] text-muted-foreground">
+        Each document is served at <code>/&lt;slug&gt;/</code>; a draft returns 404.
+    </p>
+</AdminLayout>
+

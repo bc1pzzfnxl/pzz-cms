@@ -1,0 +1,129 @@
+---
+import type { Article, Category, Content, Media } from "@pzz-cms/core";
+import {
+  MEDIA_SIZES,
+  mediaKeysInHtml,
+  mediaPublicPath,
+  mediaSrcSet,
+  optimizeBodyImages,
+  prepareMdxHtml,
+  TOC_MIN_HEADINGS,
+  withHeadingIds,
+} from "@pzz-cms/core";
+
+/**
+ * The article half of a public page: breadcrumb, title, date, cover, table of
+ * contents, body. Shared by `[slug].astro` and the draft preview route so the
+ * preview cannot drift from the real page.
+ */
+interface Props {
+  article: Article;
+  cover: Media | null;
+  category: Category | null;
+  content: Content;
+  preview?: boolean;
+}
+
+const { article, cover, category, content, preview = false } = Astro.props;
+
+const coverSrcSet =
+  article.ogImageKey && cover?.width ? mediaSrcSet(article.ogImageKey, cover.width) : null;
+
+// Older rows were compiled before the static-render fix and still carry
+// motion's inline `opacity:0`; normalize at render time so they do not need a
+// re-save. New rows already carry the marker and are left unchanged.
+const articleHtml = prepareMdxHtml(article.bodyHtml);
+
+// Table of contents: ids are injected on h2/h3 at render time, the Sommaire is
+// plain anchor links (no JavaScript on the public page).
+const articleToc = withHeadingIds(articleHtml);
+
+const dimensions = new Map<string, { width: number; height: number }>();
+for (const key of mediaKeysInHtml(article.bodyHtml)) {
+  const media = await content.getMediaByKey(key);
+  if (media?.width && media?.height) {
+    dimensions.set(key, { width: media.width, height: media.height });
+  }
+}
+
+const formatDate = (dateStr?: string | null) => {
+  if (!dateStr) return "";
+  const date = new Date(dateStr);
+  return Number.isNaN(date.getTime())
+    ? dateStr
+    : new Intl.DateTimeFormat("fr-FR", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      }).format(date);
+};
+
+const publishDate = formatDate(article.publishedAt);
+const modifiedDate = formatDate(article.updatedAt);
+---
+
+{
+    preview && (
+        <p class="preview-banner" role="status">
+            Draft preview — not public
+        </p>
+    )
+}
+<article class="site-reading">
+    <nav class="breadcrumb" aria-label="Fil d'Ariane">
+        <a href="/">Accueil</a>
+        {category && <a href={`/categorie/${category.slug}/`}>{category.name}</a>}
+        <span>{article.title}</span>
+    </nav>
+    <h1>{article.title}</h1>
+    {publishDate && (
+        <div class="article-meta">
+            <time datetime={article.publishedAt ?? undefined}>{publishDate}</time>
+        </div>
+    )}
+    {
+        article.ogImageKey && (
+            <figure class="article-cover-wrapper">
+                <img
+                    src={mediaPublicPath(article.ogImageKey)}
+                    srcset={coverSrcSet ?? undefined}
+                    sizes={coverSrcSet ? MEDIA_SIZES : undefined}
+                    alt={cover?.alt ?? article.title}
+                    class="article-cover"
+                    width={cover?.width ?? undefined}
+                    height={cover?.height ?? undefined}
+                    style={
+                        cover?.width && cover?.height
+                            ? `aspect-ratio: ${cover.width} / ${cover.height}; max-width: 100%; height: auto;`
+                            : undefined
+                    }
+                    loading="eager"
+                    fetchpriority="high"
+                    decoding="async"
+                />
+                <figcaption class="article-cover-caption">
+                    {cover?.alt ?? article.title}
+                </figcaption>
+            </figure>
+        )
+    }
+    {
+        articleToc.toc.length >= TOC_MIN_HEADINGS && (
+            <nav class="article-toc" aria-label="Sommaire">
+                <p class="article-toc-title">Sommaire</p>
+                <ul>
+                    {articleToc.toc.map((entry) => (
+                        <li class={entry.level === 3 ? "toc-h3" : "toc-h2"}>
+                            <a href={`#${entry.id}`}>{entry.text}</a>
+                        </li>
+                    ))}
+                </ul>
+            </nav>
+        )
+    }
+    <div class="article-body" set:html={optimizeBodyImages(articleToc.html, dimensions)} />
+</article>
+<div class="article-footer">
+    <a href="/" class="back-link">← Retour</a>
+    {modifiedDate && <span class="modified-date">Modifié le {modifiedDate}</span>}
+</div>

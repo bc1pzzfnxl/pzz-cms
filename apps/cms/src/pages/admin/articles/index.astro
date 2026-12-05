@@ -1,0 +1,422 @@
+---
+import { env } from "cloudflare:workers";
+import { createContent } from "@pzz-cms/core";
+import { readingMinutes } from "@pzz-cms/core";
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+
+const content = createContent(env.DB);
+const [articles, categories] = await Promise.all([content.listAll(), content.listCategories()]);
+const categoryNames = new Map(categories.map((category) => [category.id, category.name]));
+
+const formatDate = (dateStr: string | null) => {
+  if (!dateStr) return "";
+  const date = new Date(dateStr);
+  return Number.isNaN(date.getTime())
+    ? dateStr
+    : new Intl.DateTimeFormat("en", { day: "numeric", month: "short", year: "numeric" }).format(date);
+};
+
+const published = articles.filter((article) => article.status === "published").length;
+const drafts = articles.length - published;
+---
+
+<AdminLayout title="Articles">
+    <div class="mb-7 flex items-end justify-between gap-4">
+        <div>
+            <h1 class="text-[24px] font-semibold tracking-tight">Articles</h1>
+            <p class="mt-1 text-sm text-muted-foreground">
+                {articles.length} articles · {published} published · {drafts} drafts
+            </p>
+        </div>
+        <a href="/admin/new/" class="btn btn-primary">
+            <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <path d="M12 5v14M5 12h14"></path>
+            </svg>
+            New article
+        </a>
+    </div>
+
+    <div class="mb-4 flex flex-wrap items-center gap-2.5">
+        <div class="relative">
+            <svg
+                viewBox="0 0 24 24"
+                class="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+            >
+                <circle cx="11" cy="11" r="7"></circle>
+                <path d="m21 21-4.3-4.3"></path>
+            </svg>
+            <input
+                type="search"
+                class="input with-icon"
+                style="width: 270px"
+                placeholder="Search articles…"
+                data-article-search
+                aria-label="Search articles"
+            />
+        </div>
+        <div class="flex items-center gap-1 rounded-md border p-0.5">
+            <button type="button" class="btn btn-sm btn-ghost" data-filter-status="all">All</button>
+            <button type="button" class="btn btn-sm btn-ghost" data-filter-status="published">Published</button>
+            <button type="button" class="btn btn-sm btn-ghost" data-filter-status="draft">Drafts</button>
+        </div>
+        <select class="select" style="width: 190px" data-filter-category aria-label="Filter by category">
+            <option value="">All categories</option>
+            {categories.map((category) => (
+                <option value={category.id}>{category.name}</option>
+            ))}
+        </select>
+        <select class="select" style="width: 190px" data-filter-issue aria-label="Filter by issue">
+            <option value="">All issues</option>
+            <option value="no-description">No description</option>
+            <option value="no-cover">No cover</option>
+            <option value="missing-alt">Missing alt</option>
+        </select>
+    </div>
+
+    <div
+        class="mb-3 flex-wrap items-center gap-2 rounded-md border bg-muted/40 p-2.5"
+        style="display: none"
+        data-bulk-bar
+    >
+        <span class="text-[13px] font-medium" data-bulk-count data-testid="bulk-count">0 selected</span>
+        <button type="button" class="btn btn-outline btn-sm" data-bulk="publish">Publish</button>
+        <button type="button" class="btn btn-outline btn-sm" data-bulk="unpublish">Unpublish</button>
+        <select class="select" style="width: 170px" data-bulk-category aria-label="Move to category">
+            <option value="">Move to…</option>
+            {categories.map((category) => (
+                <option value={category.id}>{category.name}</option>
+            ))}
+        </select>
+        <button type="button" class="btn btn-outline btn-sm" data-bulk="category">Move</button>
+        <button type="button" class="btn btn-outline btn-sm text-destructive" data-bulk="delete">Delete</button>
+    </div>
+
+    <div class="card overflow-hidden">
+        {
+            articles.length > 0 ? (
+                <table class="data-table" data-articles-table>
+                    <thead>
+                        <tr>
+                            <th class="w-8">
+                                <input
+                                    type="checkbox"
+                                    class="h-4 w-4"
+                                    data-select-all
+                                    aria-label="Select all visible articles"
+                                />
+                            </th>
+                            <th>Title</th>
+                            <th>Category</th>
+                            <th>Status</th>
+                            <th>Length</th>
+                            <th>Updated</th>
+                            <th class="w-[150px]" />
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {articles.map((article) => (
+                            <tr
+                                data-status={article.status}
+                                data-category={article.categoryId ?? ""}
+                                data-has-description={article.hasDescription ? "true" : "false"}
+                                data-has-cover={article.hasCover ? "true" : "false"}
+                                data-missing-alt={article.missingAlt ? "true" : "false"}
+                                data-search={`${article.title} ${article.slug}`.toLowerCase()}
+                            >
+                                <td>
+                                    <input
+                                        type="checkbox"
+                                        class="h-4 w-4"
+                                        data-select
+                                        value={article.id}
+                                        aria-label={`Select ${article.title}`}
+                                    />
+                                </td>
+                                <td>
+                                    <a href={`/admin/${article.id}`} class="font-medium hover:underline">
+                                        {article.title}
+                                    </a>
+                                    <div class="mt-0.5 text-xs text-muted-foreground">/{article.slug}/</div>
+                                    {(!article.hasDescription || !article.hasCover || article.missingAlt) && (
+                                        <div class="mt-1 flex flex-wrap gap-1">
+                                            {!article.hasDescription && <span class="badge badge-warn">No description</span>}
+                                            {!article.hasCover && <span class="badge badge-warn">No cover</span>}
+                                            {article.missingAlt && <span class="badge badge-warn">Missing alt</span>}
+                                        </div>
+                                    )}
+                                </td>
+                                <td>
+                                    {article.categoryId && categoryNames.has(article.categoryId) ? (
+                                        <span class="badge badge-cat">{categoryNames.get(article.categoryId)}</span>
+                                    ) : (
+                                        <span class="text-xs text-muted-foreground">uncategorized</span>
+                                    )}
+                                </td>
+                                <td>
+                                    {article.status === "published" ? (
+                                        <span class="badge badge-published">published</span>
+                                    ) : (
+                                        <span class="badge badge-draft">draft</span>
+                                    )}
+                                </td>
+                                <td class="text-muted-foreground" title={`${article.words} words`}>
+                                    {readingMinutes(article.words)} min
+                                </td>
+                                <td class="text-muted-foreground">{formatDate(article.updatedAt)}</td>
+                                <td class="text-right">
+                                    <a href={`/admin/${article.id}`} class="btn btn-ghost btn-sm">
+                                        Edit
+                                    </a>
+                                    <button
+                                        type="button"
+                                        class="btn btn-ghost btn-sm"
+                                        data-duplicate={article.id}
+                                    >
+                                        Duplicate
+                                    </button>
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            ) : (
+                <p class="p-6 text-sm text-muted-foreground">No articles yet. Create the first one with "New article".</p>
+            )
+        }
+        <div class="flex items-center justify-between border-t px-4 py-3 text-[13px] text-muted-foreground">
+            <span data-article-count>{articles.length} articles shown</span>
+        </div>
+    </div>
+
+    <script>
+        const search = document.querySelector("[data-article-search]") as HTMLInputElement | null;
+        const table = document.querySelector("[data-articles-table]");
+        const countLabel = document.querySelector("[data-article-count]");
+        const categoryFilter = document.querySelector("[data-filter-category]") as HTMLSelectElement | null;
+        const issueFilter = document.querySelector("[data-filter-issue]") as HTMLSelectElement | null;
+        const statusButtons = [...document.querySelectorAll<HTMLButtonElement>("[data-filter-status]")];
+        const selectAll = document.querySelector("[data-select-all]") as HTMLInputElement | null;
+        const bulkBar = document.querySelector("[data-bulk-bar]") as HTMLElement | null;
+        const bulkCount = document.querySelector("[data-bulk-count]");
+        const bulkCategory = document.querySelector("[data-bulk-category]") as HTMLSelectElement | null;
+
+        const selected = new Set<string>();
+        let lastCheckedIndex: number | null = null;
+
+        const rows = () =>
+            table ? ([...table.querySelectorAll<HTMLTableRowElement>("tbody tr")]) : [];
+        const visibleRows = () => rows().filter((row) => row.style.display !== "none");
+        const boxOf = (row: HTMLTableRowElement) =>
+            row.querySelector<HTMLInputElement>("[data-select]");
+        const boxesOfVisible = (row: HTMLTableRowElement | undefined) => (row ? boxOf(row) : null);
+
+        const toast = (message: string) =>
+            (window as Window & { toast?: (message: string) => void }).toast?.(message);
+
+        const updateBulk = () => {
+            if (bulkCount) bulkCount.textContent = `${selected.size} selected`;
+            if (bulkBar) bulkBar.style.display = selected.size === 0 ? "none" : "flex";
+            if (!selectAll) return;
+            const visible = visibleRows();
+            const checked = visible.filter((row) => {
+                const box = boxOf(row);
+                return box ? selected.has(box.value) : false;
+            }).length;
+            selectAll.checked = visible.length > 0 && checked === visible.length;
+            selectAll.indeterminate = checked > 0 && checked < visible.length;
+        };
+
+        /** Filters change what "all" means: drop the selection with them. */
+        const resetSelection = () => {
+            selected.clear();
+            lastCheckedIndex = null;
+            for (const box of document.querySelectorAll<HTMLInputElement>("[data-select]")) {
+                box.checked = false;
+            }
+            if (selectAll) {
+                selectAll.checked = false;
+                selectAll.indeterminate = false;
+            }
+            updateBulk();
+        };
+
+        // `?status=published&filter=no-description` lets the dashboard link
+        // straight to the rows that need work.
+        const params = new URLSearchParams(window.location.search);
+        const requestedStatus = params.get("status");
+        const requestedIssue = params.get("filter") ?? "";
+        let status =
+            requestedStatus === "published" || requestedStatus === "draft" ? requestedStatus : "all";
+
+        if (issueFilter && ["no-description", "no-cover", "missing-alt"].includes(requestedIssue)) {
+            issueFilter.value = requestedIssue;
+        }
+
+        const matchesIssue = (row: HTMLTableRowElement, issue: string): boolean => {
+            if (!issue) return true;
+            if (issue === "no-description") return row.dataset.hasDescription === "false";
+            if (issue === "no-cover") return row.dataset.hasCover === "false";
+            if (issue === "missing-alt") return row.dataset.missingAlt === "true";
+            return true;
+        };
+
+        const filterRows = () => {
+            if (!table) return;
+            const query = (search?.value ?? "").toLowerCase().trim();
+            const category = categoryFilter?.value ?? "";
+            const issue = issueFilter?.value ?? "";
+            let visible = 0;
+            for (const row of rows()) {
+                const matches =
+                    (status === "all" || row.dataset.status === status) &&
+                    (!category || row.dataset.category === category) &&
+                    matchesIssue(row, issue) &&
+                    (!query || (row.dataset.search ?? "").includes(query));
+                row.style.display = matches ? "" : "none";
+                if (matches) visible += 1;
+            }
+            if (countLabel) countLabel.textContent = `${visible} article(s) shown`;
+            updateBulk();
+        };
+
+        for (const button of statusButtons) {
+            button.classList.toggle("btn-outline", (button.dataset.filterStatus ?? "all") === status);
+        }
+
+        search?.addEventListener("input", () => {
+            resetSelection();
+            filterRows();
+        });
+        categoryFilter?.addEventListener("change", () => {
+            resetSelection();
+            filterRows();
+        });
+        issueFilter?.addEventListener("change", () => {
+            resetSelection();
+            filterRows();
+        });
+        for (const button of statusButtons) {
+            button.addEventListener("click", () => {
+                status = button.dataset.filterStatus ?? "all";
+                for (const other of statusButtons) {
+                    other.classList.toggle("btn-outline", other === button);
+                }
+                resetSelection();
+                filterRows();
+            });
+        }
+
+        // Shift-click selects a range of visible rows, like a file manager.
+        for (const box of document.querySelectorAll<HTMLInputElement>("[data-select]")) {
+            box.addEventListener("click", (event) => {
+                const row = box.closest("tr");
+                const visible = visibleRows();
+                const index = row ? visible.indexOf(row) : -1;
+
+                if (event.shiftKey && lastCheckedIndex !== null && index >= 0) {
+                    const from = Math.min(lastCheckedIndex, index);
+                    const to = Math.max(lastCheckedIndex, index);
+                    for (let position = from; position <= to; position += 1) {
+                        const target = boxesOfVisible(visible[position]);
+                        if (!target) continue;
+                        target.checked = box.checked;
+                        if (box.checked) selected.add(target.value);
+                        else selected.delete(target.value);
+                    }
+                } else if (box.checked) {
+                    selected.add(box.value);
+                } else {
+                    selected.delete(box.value);
+                }
+
+                lastCheckedIndex = index;
+                updateBulk();
+            });
+        }
+
+        selectAll?.addEventListener("change", () => {
+            for (const row of visibleRows()) {
+                const box = boxOf(row);
+                if (!box) continue;
+                box.checked = selectAll.checked;
+                if (selectAll.checked) selected.add(box.value);
+                else selected.delete(box.value);
+            }
+            updateBulk();
+        });
+
+        for (const button of document.querySelectorAll<HTMLButtonElement>("[data-bulk]")) {
+            button.addEventListener("click", async () => {
+                const action = button.dataset.bulk;
+                const ids = [...selected];
+                if (!action || ids.length === 0) return;
+
+                const payload: { action: string; ids: string[]; categoryId?: string } = {
+                    action,
+                    ids,
+                };
+                if (action === "category") {
+                    const categoryId = bulkCategory?.value ?? "";
+                    if (!categoryId) {
+                        toast("Choose a category first.");
+                        return;
+                    }
+                    payload.categoryId = categoryId;
+                }
+                if (
+                    action === "delete" &&
+                    !window.confirm(`Delete ${ids.length} article(s)? This cannot be undone.`)
+                ) {
+                    return;
+                }
+
+                button.disabled = true;
+                try {
+                    const res = await fetch("/admin/api/articles/bulk/", {
+                        method: "POST",
+                        headers: { "content-type": "application/json" },
+                        body: JSON.stringify(payload),
+                    });
+                    if (!res.ok) {
+                        const data = (await res.json().catch(() => null)) as {
+                            error?: { message?: string };
+                        } | null;
+                        toast(data?.error?.message ?? "Bulk action failed.");
+                        return;
+                    }
+                    window.location.reload();
+                } finally {
+                    button.disabled = false;
+                }
+            });
+        }
+
+        for (const button of document.querySelectorAll<HTMLButtonElement>("[data-duplicate]")) {
+            button.addEventListener("click", async () => {
+                button.disabled = true;
+                try {
+                    const res = await fetch(
+                        `/admin/api/articles/${button.dataset.duplicate}/duplicate/`,
+                        { method: "POST" },
+                    );
+                    if (!res.ok) {
+                        const data = (await res.json().catch(() => null)) as {
+                            error?: { message?: string };
+                        } | null;
+                        toast(data?.error?.message ?? "Duplication failed.");
+                        return;
+                    }
+                    const data = (await res.json()) as { id: string };
+                    window.location.href = `/admin/${data.id}`;
+                } finally {
+                    button.disabled = false;
+                }
+            });
+        }
+
+        filterRows();
+    </script>
+</AdminLayout>
