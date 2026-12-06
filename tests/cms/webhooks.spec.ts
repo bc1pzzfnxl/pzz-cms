@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { SITE_BASE_URL } from "../helpers";
+import { SITE_BASE_URL, waitForHydration } from "../helpers";
 
 test("generates an IndexNow key, serves it and disables it", async ({ page }) => {
   const generated = await page.request.post("/admin/api/indexnow/");
@@ -47,4 +47,41 @@ test("creates a webhook, tests it, lists it and deletes it", async ({ page }) =>
 
   const deleted = await page.request.delete(`/admin/api/webhooks/${hook.id}/`);
   expect(deleted.status()).toBe(200);
+});
+
+test("creates a webhook from the form and lists it", async ({ page }) => {
+  try {
+    await page.goto("/admin/webhooks/");
+    await waitForHydration(page);
+    await expect(page.getByRole("heading", { name: "Webhooks" })).toBeVisible();
+
+    await page.getByTestId("hook-name").fill("UI hook");
+    await page.getByTestId("hook-url").fill(`${SITE_BASE_URL}/does-not-exist`);
+    await page.getByTestId("hook-secret").fill("12345678");
+    await page.getByTestId("hook-event-article.published").check();
+
+    const created = page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/admin/api/webhooks/") && response.request().method() === "POST",
+    );
+    await page.getByTestId("webhook-create").click();
+    expect((await created).status()).toBe(201);
+
+    await page.waitForLoadState("load");
+    await expect(page.getByText("UI hook")).toBeVisible();
+    await expect(page.getByText("secret: ••••••••")).toBeVisible();
+
+    await page.getByRole("button", { name: "Reveal" }).first().click();
+    await expect(page.getByText("secret: 12345678")).toBeVisible();
+    await page.getByRole("button", { name: "Hide" }).first().click();
+    await expect(page.getByText("secret: ••••••••")).toBeVisible();
+  } finally {
+    const hooks = (await (await page.request.get("/admin/api/webhooks/")).json()) as {
+      id: string;
+      name: string;
+    }[];
+    for (const hook of hooks.filter((row) => row.name === "UI hook")) {
+      await page.request.delete(`/admin/api/webhooks/${hook.id}/`);
+    }
+  }
 });

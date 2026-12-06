@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { SITE_BASE_URL } from "../helpers";
+import { SITE_BASE_URL, waitForHydration } from "../helpers";
 
 test("site identity is editable from the CMS and applies without a deploy", async ({ page }) => {
   const response = await page.request.get("/admin/api/site/");
@@ -46,4 +46,39 @@ test("rejects a canonical URL with a path", async ({ page }) => {
     data: { ...site, url: "https://identity.example/blog" },
   });
   expect(invalid.status()).toBe(400);
+});
+
+test("edits the site identity from the form and updates the preview live", async ({ page }) => {
+  try {
+    await page.goto("/admin/site/");
+    await waitForHydration(page);
+    await expect(page.getByRole("heading", { name: "Site identity" })).toBeVisible();
+    await expect(page.getByTestId("site-save")).toBeDisabled();
+
+    await page.getByTestId("site-name").fill("Form E2E");
+    await page.getByTestId("site-tagline").fill("A live preview");
+    await expect(page.locator("[data-preview-name]")).toHaveText("Form E2E");
+    await expect(page.locator("[data-preview-tagline]")).toHaveText("A live preview");
+    await expect(page.getByTestId("site-save")).toBeEnabled();
+
+    const saved = page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/admin/api/site/") && response.request().method() === "PUT",
+    );
+    await page.getByTestId("site-save").click();
+    expect((await saved).status()).toBe(200);
+    await expect(page.getByTestId("site-save")).toBeDisabled();
+
+    const response = await page.request.get("/admin/api/site/");
+    const { site } = (await response.json()) as { site: { name: string; tagline: string } };
+    expect(site.name).toBe("Form E2E");
+    expect(site.tagline).toBe("A live preview");
+
+    await page.getByTestId("site-reset").click();
+    await expect(page.getByText("Reset the site identity?")).toBeVisible();
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByText("Reset the site identity?")).toHaveCount(0);
+  } finally {
+    await page.request.delete("/admin/api/site/");
+  }
 });
