@@ -1,5 +1,6 @@
 import {
   deleteMediaObjects,
+  hasMediaKey,
   mediaKeysInHtml,
   mediaKeysInMarkdown,
   mediaObjectKey,
@@ -10,6 +11,8 @@ import {
   mediaVariantPath,
   mediaVariantWidths,
   optimizeBodyImages,
+  replaceMediaKeyInHtml,
+  replaceMediaKeyInText,
 } from "@pzz-cms/core";
 import { describe, expect, it } from "vitest";
 
@@ -136,5 +139,59 @@ describe("mediaObjectKeys", () => {
     );
     expect(deleted).toHaveLength(4);
     expect(deleted).toContain("images/a@800.webp");
+  });
+});
+
+describe("replaceMediaKeyInText", () => {
+  it("rewrites a Markdown link and a public URL", () => {
+    expect(
+      replaceMediaKeyInText(
+        "![a](/media/images/a.webp/) and https://example.com/media/images/a.webp/",
+        "images/a.webp",
+        "images/b.webp",
+      ),
+    ).toBe("![a](/media/images/b.webp/) and https://example.com/media/images/b.webp/");
+  });
+
+  it("keeps the variant width in a srcset", () => {
+    expect(
+      replaceMediaKeyInText(
+        "/media/images/a@480.webp/ 480w, /media/images/a@800.webp/ 800w, /media/images/a.webp/ 1600w",
+        "images/a.webp",
+        "images/b.webp",
+      ),
+    ).toBe(
+      "/media/images/b@480.webp/ 480w, /media/images/b@800.webp/ 800w, /media/images/b.webp/ 1600w",
+    );
+  });
+
+  it("leaves other keys and unrelated text alone", () => {
+    expect(replaceMediaKeyInText("/media/images/aa.webp/", "images/a.webp", "images/b.webp")).toBe(
+      "/media/images/aa.webp/",
+    );
+  });
+
+  it("detects a key or one of its variants", () => {
+    expect(hasMediaKey("/media/images/a.webp/", "images/a.webp")).toBe(true);
+    expect(hasMediaKey("/media/images/a@800.webp/", "images/a.webp")).toBe(true);
+    expect(hasMediaKey("/media/images/ab.webp/", "images/a.webp")).toBe(false);
+  });
+});
+
+describe("replaceMediaKeyInHtml", () => {
+  it("rewrites the source and drops stale dimensions for that image only", () => {
+    const html =
+      '<p><img src="/media/images/a.webp/" width="800" height="600" srcset="/media/images/a@480.webp/ 480w" sizes="680px" alt="A"></p>' +
+      '<p><img src="/media/images/other.webp/" width="10" height="10" alt="Autre"></p>';
+
+    const replaced = replaceMediaKeyInHtml(html, "images/a.webp", "images/b.webp");
+
+    expect(replaced).toContain('src="/media/images/b.webp/"');
+    expect(replaced).toContain('alt="A"');
+    expect(replaced).not.toContain('width="800"');
+    expect(replaced).not.toContain("a@480");
+    expect(replaced).toContain(
+      '<img src="/media/images/other.webp/" width="10" height="10" alt="Autre">',
+    );
   });
 });

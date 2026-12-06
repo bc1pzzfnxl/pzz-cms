@@ -144,7 +144,8 @@ bunx wrangler d1 export DB --remote --config apps/site/wrangler.jsonc \
 
 On every article save, images removed from the body or replaced as the cover
 are deleted from R2 (original and `@480`/`@800`/`@1200` variants) **when no
-current article or document references them**. Orphan uploads are removed by:
+current article, document or site identity field references them**. Orphan
+uploads are removed by:
 
 ```bash
 bun run media:gc -- --bucket=pzz-cms-media --config=apps/site/wrangler.jsonc --dry-run

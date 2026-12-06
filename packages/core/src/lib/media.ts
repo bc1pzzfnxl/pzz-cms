@@ -89,6 +89,50 @@ export function mediaObjectKeys(r2Key: string): string[] {
   return [r2Key, ...MEDIA_VARIANT_WIDTHS.map((width) => mediaVariantKey(r2Key, width))];
 }
 
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** Regex matching a media key and its `@800` variants inside a text field. */
+function mediaKeyPattern(r2Key: string): RegExp {
+  const dot = r2Key.lastIndexOf(".");
+  const stem = dot === -1 ? r2Key : r2Key.slice(0, dot);
+  const extension = dot === -1 ? "" : r2Key.slice(dot);
+  return new RegExp(`${escapeRegExp(stem)}(?:@(\\d+))?${escapeRegExp(extension)}`, "g");
+}
+
+/** True when a text field (MDX, HTML, JSON) references the key or a variant. */
+export function hasMediaKey(text: string, r2Key: string): boolean {
+  if (!text || !r2Key) return false;
+  return mediaKeyPattern(r2Key).test(text);
+}
+
+/**
+ * Replace a media key and its resized variants inside a text field (MDX, HTML,
+ * JSON), keeping the surrounding URL form (`/media/…/`, absolute URL, `srcset`).
+ */
+export function replaceMediaKeyInText(text: string, r2Key: string, nextKey: string): string {
+  if (!text || !r2Key || r2Key === nextKey) return text;
+  return text.replace(mediaKeyPattern(r2Key), (match, width?: string) =>
+    width ? mediaVariantKey(nextKey, Number(width)) : nextKey,
+  );
+}
+
+/**
+ * Replace a key in compiled HTML and drop the derived `width`/`height`/`srcset`
+ * of the affected `<img>` tags. The site re-derives them from the media table at
+ * render time (`optimizeBodyImages`), which is the only correct source once the
+ * new image has different dimensions. The Worker cannot recompile MDX (the
+ * compiler needs `eval`), so this is the server-side path used by a replacement.
+ */
+export function replaceMediaKeyInHtml(html: string, r2Key: string, nextKey: string): string {
+  const replaced = replaceMediaKeyInText(html, r2Key, nextKey);
+  return replaced.replace(/<img\b[^>]*>/gi, (tag) => {
+    if (!hasMediaKey(tag, nextKey)) return tag;
+    return tag.replace(/\s(?:width|height|srcset|sizes)=(?:"[^"]*"|'[^']*')/gi, "");
+  });
+}
+
 /** Delete a media original and all its variants from R2. Missing objects are ignored. */
 export async function deleteMediaObjects(
   bucket: { delete(key: string): Promise<void> },

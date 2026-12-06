@@ -1,0 +1,233 @@
+---
+import { env } from "cloudflare:workers";
+import { createContent } from "@pzz-cms/core";
+import MediaDetail from "../../../components/admin/MediaDetail";
+import { StatusBadge } from "../../../components/spectrumui/status-badge";
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+
+const content = createContent(env.DB);
+const key = (Astro.params.key ?? "").replace(/\/+$/, "");
+const media = key ? await content.getMediaByKey(key) : null;
+
+if (!media) Astro.response.status = 404;
+
+const references = media ? await content.listMediaReferences(media.r2Key) : null;
+const usage =
+  (references?.articles.length ?? 0) +
+  (references?.documents.length ?? 0) +
+  (references?.identity.logo ? 1 : 0) +
+  (references?.identity.defaultCover ? 1 : 0);
+
+const fileName = media?.r2Key.split("/").pop() ?? key;
+const publicUrl = media ? `/media/${media.r2Key}` : "";
+
+const formatDate = (value: string) => {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime())
+        ? value
+        : new Intl.DateTimeFormat("en", {
+              day: "numeric",
+              month: "short",
+              year: "numeric",
+          }).format(date);
+};
+---
+
+<AdminLayout title={fileName}>
+    {
+        media && references ? (
+            <div class="space-y-5">
+                <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div class="min-w-0">
+                        <a
+                            href="/admin/media/"
+                            class="text-[13px] text-muted-foreground hover:underline"
+                        >
+                            ← Media
+                        </a>
+                        <h1 class="mt-1 break-all text-[24px] font-semibold tracking-tight">
+                            {fileName}
+                        </h1>
+                        <div class="mt-2 flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
+                            {media.width && media.height ? (
+                                <span>
+                                    {media.width} × {media.height}
+                                </span>
+                            ) : (
+                                <span>unknown dimensions</span>
+                            )}
+                            <span>· added {formatDate(media.createdAt)}</span>
+                            {usage > 0 ? (
+                                <StatusBadge status="published">Used {usage}×</StatusBadge>
+                            ) : (
+                                <StatusBadge status="warning">Unused</StatusBadge>
+                            )}
+                            {!media.alt?.trim() && <StatusBadge status="neutral">No alt</StatusBadge>}
+                        </div>
+                    </div>
+                    <a
+                        href={publicUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        class="btn btn-outline btn-sm self-start"
+                    >
+                        Open the file
+                    </a>
+                </div>
+
+                <div class="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+                    <div class="space-y-4">
+                        <div class="card overflow-hidden">
+                            <img
+                                src={publicUrl}
+                                alt={media.alt ?? ""}
+                                width={media.width ?? undefined}
+                                height={media.height ?? undefined}
+                                class="mx-auto max-h-[460px] w-auto bg-muted object-contain"
+                            />
+                        </div>
+
+                        <div class="card p-4">
+                            <p class="text-[15px] font-medium">Usage</p>
+                            <div class="mt-2 space-y-3 text-[13px]">
+                                {references.articles.length > 0 && (
+                                    <div>
+                                        <p class="text-muted-foreground">
+                                            Articles ({references.articles.length})
+                                        </p>
+                                        <ul class="mt-1 divide-y">
+                                            {references.articles.map((article) => (
+                                                <li class="flex flex-wrap items-center gap-2 py-1.5">
+                                                    <a
+                                                        href={`/admin/${article.id}`}
+                                                        class="min-w-0 flex-1 truncate hover:underline"
+                                                    >
+                                                        {article.title}
+                                                    </a>
+                                                    <span class="text-[11px] text-muted-foreground">
+                                                        {article.asCover && article.inBody
+                                                            ? "cover + body"
+                                                            : article.asCover
+                                                              ? "cover"
+                                                              : "body"}
+                                                    </span>
+                                                    <StatusBadge status={article.status}>
+                                                        {article.status}
+                                                    </StatusBadge>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </div>
+                                )}
+
+                                {references.documents.length > 0 && (
+                                    <div>
+                                        <p class="text-muted-foreground">
+                                            Documents ({references.documents.length})
+                                        </p>
+                                        <ul class="mt-1 divide-y">
+                                            {references.documents.map((document) => (
+                                                <li class="flex flex-wrap items-center gap-2 py-1.5">
+                                                    <a
+                                                        href={`/admin/documents/${document.id}`}
+                                                        class="min-w-0 flex-1 truncate hover:underline"
+                                                    >
+                                                        {document.title}
+                                                    </a>
+                                                    <StatusBadge status={document.status}>
+                                                        {document.status}
+                                                    </StatusBadge>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </div>
+                                )}
+
+                                {(references.identity.logo ||
+                                    references.identity.defaultCover) && (
+                                    <div>
+                                        <p class="text-muted-foreground">Site identity</p>
+                                        <p class="mt-1">
+                                            {references.identity.logo ? "Logo" : ""}
+                                            {references.identity.logo &&
+                                            references.identity.defaultCover
+                                                ? " and "
+                                                : ""}
+                                            {references.identity.defaultCover
+                                                ? "Default cover"
+                                                : ""}
+                                            {" — "}
+                                            <a href="/admin/site/" class="hover:underline">
+                                                edit
+                                            </a>
+                                        </p>
+                                    </div>
+                                )}
+
+                                {references.revisions.length > 0 && (
+                                    <p class="text-muted-foreground">
+                                        {references.revisions.length} saved revision
+                                        {references.revisions.length === 1 ? "" : "s"} still point
+                                        at this file. A replacement rewrites them.
+                                    </p>
+                                )}
+
+                                {usage === 0 && references.revisions.length === 0 && (
+                                    <p class="text-muted-foreground">
+                                        Nothing references this image yet.
+                                    </p>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-4">
+                        <div class="card p-4 text-[13px]">
+                            <p class="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+                                R2 key
+                            </p>
+                            <p class="mt-1 break-all font-mono text-[12px]">{media.r2Key}</p>
+                            <p class="mt-3 text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+                                Public URL
+                            </p>
+                            <p class="mt-1 break-all font-mono text-[12px]">{publicUrl}</p>
+                            <p class="mt-3 text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+                                Markdown
+                            </p>
+                            <p class="mt-1 break-all font-mono text-[12px]">
+                                {`![${media.alt ?? ""}](${publicUrl}/)`}
+                            </p>
+                        </div>
+
+                        <MediaDetail
+                            client:load
+                            media={media}
+                            usage={usage}
+                            articles={references.articles.length}
+                            publishedArticles={
+                                references.articles.filter(
+                                    (article) => article.status === "published",
+                                ).length
+                            }
+                            documents={references.documents.length}
+                            revisions={references.revisions.length}
+                            identity={
+                                references.identity.logo || references.identity.defaultCover
+                            }
+                        />
+                    </div>
+                </div>
+            </div>
+        ) : (
+            <div>
+                <h1 class="text-2xl font-semibold">Media not found</h1>
+                <p class="mt-2 text-sm text-muted-foreground">
+                    This file is not in the media table; it may have been deleted.
+                </p>
+                <a href="/admin/media/" class="mt-4 inline-block text-sm hover:underline">
+                    ← Back to media
+                </a>
+            </div>
+        )
+    }
+</AdminLayout>

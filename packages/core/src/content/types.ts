@@ -302,6 +302,58 @@ export interface MediaRow {
   created_at: string;
 }
 
+/** Where an article uses a media key. */
+export interface MediaReferenceArticle {
+  id: string;
+  slug: string;
+  title: string;
+  status: ArticleStatus;
+  asCover: boolean;
+  inBody: boolean;
+}
+
+/** Where a JSON document uses a media key. */
+export interface MediaReferenceDocument {
+  id: string;
+  slug: string;
+  title: string;
+  status: DocumentStatus;
+  inBody: boolean;
+}
+
+/** A saved article revision that still points at a media key. */
+export interface MediaReferenceRevision {
+  id: string;
+  articleId: string;
+  articleTitle: string;
+  asCover: boolean;
+  inBody: boolean;
+}
+
+/** Site identity fields (logo, default cover) that may use a media key. */
+export interface MediaIdentityReferences {
+  logo: boolean;
+  defaultCover: boolean;
+}
+
+/** Everything that references a media key, for the detail page and replace. */
+export interface MediaReferences {
+  articles: MediaReferenceArticle[];
+  documents: MediaReferenceDocument[];
+  revisions: MediaReferenceRevision[];
+  identity: MediaIdentityReferences;
+}
+
+/** A revision with its content, rewritten when a media key is replaced. */
+export interface MediaRevisionContent {
+  id: string;
+  articleId: string;
+  articleTitle: string;
+  bodyMdx: string;
+  bodyHtml: string;
+  ogImageKey: string | null;
+}
+
 /** A JSON document rendered as a page at /<slug>/. */
 export interface Document {
   id: string;

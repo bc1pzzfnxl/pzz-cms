@@ -1,5 +1,10 @@
 import { RevisionConflictError } from "../lib/errors";
-import { mediaKeysInHtml, mediaKeysInMarkdown } from "../lib/media";
+import {
+  hasMediaKey,
+  mediaKeyFromImageUrl,
+  mediaKeysInHtml,
+  mediaKeysInMarkdown,
+} from "../lib/media";
 import { normalizeSiteConfig, parseSiteConfig, type SiteConfig } from "../lib/site";
 import { slugify, uniqueSlug } from "../lib/slug";
 import { countWords, hasImageWithoutAlt } from "../lib/text";
@@ -26,6 +31,11 @@ import type {
   DocumentRow,
   DocumentStatus,
   Media,
+  MediaReferenceArticle,
+  MediaReferenceDocument,
+  MediaReferenceRevision,
+  MediaReferences,
+  MediaRevisionContent,
   MediaRow,
   Redirect,
   Series,
@@ -228,6 +238,15 @@ export interface Content {
   listMedia(): Promise<Media[]>;
   /** Number of article/document references per media key (0 means orphan). */
   getMediaUsage(): Promise<Record<string, number>>;
+  /** Every article, document, revision and identity field that uses the key. */
+  listMediaReferences(r2Key: string): Promise<MediaReferences>;
+  /** Revision rows that use the key, with their content. */
+  listRevisionMedia(r2Key: string): Promise<MediaRevisionContent[]>;
+  /** Rewrite one revision after a media replacement. */
+  updateRevisionContent(
+    id: string,
+    input: { bodyMdx?: string; bodyHtml?: string; ogImageKey?: string | null },
+  ): Promise<void>;
 
   // Categories
   listCategories(): Promise<Category[]>;
@@ -396,6 +415,17 @@ export function createContent(db: Database): Content {
     for (const row of documents) {
       const keys = new Set(mediaKeysInMarkdown(row.body_json));
       for (const key of keys) add(key);
+    }
+
+    // The site logo and default cover are media keys too: an image used there
+    // is not an orphan, and `media:gc` must keep it.
+    const siteRow = await db
+      .prepare("SELECT value FROM settings WHERE key = 'site'")
+      .first<{ value: string }>();
+    if (siteRow) {
+      const site = parseSiteConfig(siteRow.value);
+      add(mediaKeyFromImageUrl(site.logo));
+      add(mediaKeyFromImageUrl(site.defaultCover));
     }
 
     return counts;
@@ -1228,6 +1258,159 @@ export function createContent(db: Database): Content {
       const usage: Record<string, number> = {};
       for (const row of results) usage[row.r2_key] = counts.get(row.r2_key) ?? 0;
       return usage;
+    },
+
+    async listMediaReferences(r2Key) {
+      const articles: MediaReferenceArticle[] = [];
+      const { results: articleRows } = await db
+        .prepare(
+          `SELECT id, slug, title, status, og_image_key, body_mdx, body_html
+           FROM articles
+           ORDER BY updated_at DESC`,
+        )
+        .all<{
+          id: string;
+          slug: string;
+          title: string;
+          status: string;
+          og_image_key: string | null;
+          body_mdx: string;
+          body_html: string;
+        }>();
+      for (const row of articleRows) {
+        const asCover = row.og_image_key === r2Key;
+        const inBody = hasMediaKey(row.body_mdx, r2Key) || hasMediaKey(row.body_html, r2Key);
+        if (!asCover && !inBody) continue;
+        articles.push({
+          id: row.id,
+          slug: row.slug,
+          title: row.title,
+          status: row.status === "published" ? "published" : "draft",
+          asCover,
+          inBody,
+        });
+      }
+
+      const documents: MediaReferenceDocument[] = [];
+      const { results: documentRows } = await db
+        .prepare(
+          "SELECT id, slug, title, status, body_json FROM documents ORDER BY updated_at DESC",
+        )
+        .all<{
+          id: string;
+          slug: string;
+          title: string;
+          status: string;
+          body_json: string;
+        }>();
+      for (const row of documentRows) {
+        if (!hasMediaKey(row.body_json, r2Key)) continue;
+        documents.push({
+          id: row.id,
+          slug: row.slug,
+          title: row.title,
+          status: row.status === "published" ? "published" : "draft",
+          inBody: true,
+        });
+      }
+
+      const revisions: MediaReferenceRevision[] = [];
+      const { results: revisionRows } = await db
+        .prepare(
+          `SELECT r.id, r.article_id, a.title AS article_title, r.og_image_key, r.body_mdx, r.body_html
+           FROM article_revisions r
+           JOIN articles a ON a.id = r.article_id`,
+        )
+        .all<{
+          id: string;
+          article_id: string;
+          article_title: string;
+          og_image_key: string | null;
+          body_mdx: string;
+          body_html: string;
+        }>();
+      for (const row of revisionRows) {
+        const asCover = row.og_image_key === r2Key;
+        const inBody = hasMediaKey(row.body_mdx, r2Key) || hasMediaKey(row.body_html, r2Key);
+        if (!asCover && !inBody) continue;
+        revisions.push({
+          id: row.id,
+          articleId: row.article_id,
+          articleTitle: row.article_title,
+          asCover,
+          inBody,
+        });
+      }
+
+      const site = await content.getSite();
+      return {
+        articles,
+        documents,
+        revisions,
+        identity: {
+          logo: mediaKeyFromImageUrl(site.logo) === r2Key,
+          defaultCover: mediaKeyFromImageUrl(site.defaultCover) === r2Key,
+        },
+      };
+    },
+
+    async listRevisionMedia(r2Key) {
+      const { results } = await db
+        .prepare(
+          `SELECT r.id, r.article_id, a.title AS article_title, r.body_mdx, r.body_html, r.og_image_key
+           FROM article_revisions r
+           JOIN articles a ON a.id = r.article_id`,
+        )
+        .all<{
+          id: string;
+          article_id: string;
+          article_title: string;
+          body_mdx: string;
+          body_html: string;
+          og_image_key: string | null;
+        }>();
+
+      return results
+        .filter(
+          (row) =>
+            row.og_image_key === r2Key ||
+            hasMediaKey(row.body_mdx, r2Key) ||
+            hasMediaKey(row.body_html, r2Key),
+        )
+        .map(
+          (row): MediaRevisionContent => ({
+            id: row.id,
+            articleId: row.article_id,
+            articleTitle: row.article_title,
+            bodyMdx: row.body_mdx,
+            bodyHtml: row.body_html,
+            ogImageKey: row.og_image_key,
+          }),
+        );
+    },
+
+    async updateRevisionContent(id, input) {
+      const sets: string[] = [];
+      const values: unknown[] = [];
+      if (input.bodyMdx !== undefined) {
+        sets.push("body_mdx = ?");
+        values.push(input.bodyMdx);
+      }
+      if (input.bodyHtml !== undefined) {
+        sets.push("body_html = ?");
+        values.push(input.bodyHtml);
+      }
+      if (input.ogImageKey !== undefined) {
+        sets.push("og_image_key = ?");
+        values.push(input.ogImageKey);
+      }
+      if (sets.length === 0) return;
+
+      values.push(id);
+      await db
+        .prepare(`UPDATE article_revisions SET ${sets.join(", ")} WHERE id = ?`)
+        .bind(...values)
+        .run();
     },
 
     async getStats() {

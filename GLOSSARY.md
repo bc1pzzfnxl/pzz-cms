@@ -87,6 +87,13 @@ untouched; smaller variants (`@480`, `@800`, `@1200`) are derived copies.
 A resized WebP generated from a media original, stored next to it in R2 and
 served through `srcset`/`sizes`. The original is the largest candidate.
 
+## Media replacement
+
+Uploading a new file for an existing image. The new bytes go under a new R2 key
+(so caches never serve the old picture); every reference — article bodies and
+covers, documents, article revisions, site identity — is rewritten, the compiled
+`body_html` is recompiled, then the old objects and row are deleted (ADR 0020).
+
 ## Cover
 
 The image attached to an article (`og_image_key`). Its alt text is stored on the
