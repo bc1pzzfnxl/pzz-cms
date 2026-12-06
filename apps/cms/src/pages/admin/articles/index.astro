@@ -38,7 +38,7 @@ const drafts = articles.length - published;
     </div>
 
     <div class="mb-4 flex flex-wrap items-center gap-2.5">
-        <div class="relative">
+        <div class="relative w-full sm:w-[270px]">
             <svg
                 viewBox="0 0 24 24"
                 class="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
@@ -52,7 +52,6 @@ const drafts = articles.length - published;
             <input
                 type="search"
                 class="input with-icon"
-                style="width: 270px"
                 placeholder="Search articles…"
                 data-article-search
                 aria-label="Search articles"
@@ -63,18 +62,22 @@ const drafts = articles.length - published;
             <button type="button" class="btn filter-segment btn-ghost" data-filter-status="published">Published</button>
             <button type="button" class="btn filter-segment btn-ghost" data-filter-status="draft">Drafts</button>
         </div>
-        <select class="select" style="width: 190px" data-filter-category aria-label="Filter by category">
-            <option value="">All categories</option>
-            {categories.map((category) => (
-                <option value={category.id}>{category.name}</option>
-            ))}
-        </select>
-        <select class="select" style="width: 190px" data-filter-issue aria-label="Filter by issue">
-            <option value="">All issues</option>
-            <option value="no-description">No description</option>
-            <option value="no-cover">No cover</option>
-            <option value="missing-alt">Missing alt</option>
-        </select>
+        <div class="w-full sm:w-[190px]">
+            <select class="select" data-filter-category aria-label="Filter by category">
+                <option value="">All categories</option>
+                {categories.map((category) => (
+                    <option value={category.id}>{category.name}</option>
+                ))}
+            </select>
+        </div>
+        <div class="w-full sm:w-[190px]">
+            <select class="select" data-filter-issue aria-label="Filter by issue">
+                <option value="">All issues</option>
+                <option value="no-description">No description</option>
+                <option value="no-cover">No cover</option>
+                <option value="missing-alt">Missing alt</option>
+            </select>
+        </div>
     </div>
 
     <div
@@ -85,12 +88,14 @@ const drafts = articles.length - published;
         <span class="text-[13px] font-medium" data-bulk-count data-testid="bulk-count">0 selected</span>
         <button type="button" class="btn btn-outline btn-sm" data-bulk="publish">Publish</button>
         <button type="button" class="btn btn-outline btn-sm" data-bulk="unpublish">Unpublish</button>
-        <select class="select" style="width: 170px" data-bulk-category aria-label="Move to category">
-            <option value="">Move to…</option>
-            {categories.map((category) => (
-                <option value={category.id}>{category.name}</option>
-            ))}
-        </select>
+        <div class="w-full sm:w-[170px]">
+            <select class="select" data-bulk-category aria-label="Move to category">
+                <option value="">Move to…</option>
+                {categories.map((category) => (
+                    <option value={category.id}>{category.name}</option>
+                ))}
+            </select>
+        </div>
         <button type="button" class="btn btn-outline btn-sm" data-bulk="category">Move</button>
         <button type="button" class="btn btn-outline btn-sm text-destructive" data-bulk="delete">Delete</button>
     </div>
@@ -208,6 +213,8 @@ const drafts = articles.length - published;
     </div>
 
     <script>
+        import { confirmAction } from "../../../lib/confirm";
+
         const search = document.querySelector("[data-article-search]") as HTMLInputElement | null;
         const table = document.querySelector("[data-articles-table]");
         const countLabel = document.querySelector("[data-article-count]");
@@ -382,11 +389,13 @@ const drafts = articles.length - published;
                     }
                     payload.categoryId = categoryId;
                 }
-                if (
-                    action === "delete" &&
-                    !window.confirm(`Delete ${ids.length} article(s)? This cannot be undone.`)
-                ) {
-                    return;
+                if (action === "delete") {
+                    const yes = await confirmAction({
+                        title: `Delete ${ids.length} article${ids.length === 1 ? "" : "s"}?`,
+                        description: "This cannot be undone. The pages disappear from the public site.",
+                        confirmLabel: `Delete ${ids.length} article${ids.length === 1 ? "" : "s"}`,
+                    });
+                    if (!yes) return;
                 }
 
                 button.disabled = true;
