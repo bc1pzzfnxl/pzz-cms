@@ -1,6 +1,7 @@
 ---
 import { env } from "cloudflare:workers";
 import { createContent } from "@pzz-cms/core";
+import { StatusBadge } from "../../../components/spectrumui/status-badge";
 import AdminLayout from "../../../layouts/AdminLayout.astro";
 import { buildQualityReport } from "../../../lib/quality";
 
@@ -30,28 +31,40 @@ const severityClass = {
         </p>
     </div>
 
-    <div class="mb-4 grid grid-cols-4 gap-3" data-testid="quality-report">
+    <div class="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4" data-testid="quality-report">
         <div class="card p-4">
-            <div class="text-[12px] uppercase tracking-wide text-muted-foreground">Articles</div>
-            <div class="mt-1 text-[22px] font-semibold tabular-nums">{report.articles.length}</div>
+            <div class="text-[11.5px] uppercase leading-tight tracking-wide text-muted-foreground">
+                Articles
+            </div>
+            <div class="mt-1 text-[24px] font-semibold tabular-nums">{report.articles.length}</div>
         </div>
         <div class="card p-4">
-            <div class="text-[12px] uppercase tracking-wide text-muted-foreground">Errors</div>
-            <div class="mt-1 text-[22px] font-semibold tabular-nums text-destructive">
+            <div class="text-[11.5px] uppercase leading-tight tracking-wide text-muted-foreground">
+                Errors
+            </div>
+            <div
+                class={`mt-1 text-[24px] font-semibold tabular-nums ${counts.error > 0 ? "text-destructive" : "text-foreground"}`}
+            >
                 {counts.error}
             </div>
         </div>
         <div class="card p-4">
-            <div class="text-[12px] uppercase tracking-wide text-muted-foreground">Warnings</div>
-            <div class="mt-1 text-[22px] font-semibold tabular-nums text-foreground">
+            <div class="text-[11.5px] uppercase leading-tight tracking-wide text-muted-foreground">
+                Warnings
+            </div>
+            <div class="mt-1 text-[24px] font-semibold tabular-nums text-foreground">
                 {counts.warning}
             </div>
         </div>
         <div class="card p-4">
-            <div class="text-[12px] uppercase tracking-wide text-muted-foreground">
+            <div class="text-[11.5px] uppercase leading-tight tracking-wide text-muted-foreground">
                 Broken links
             </div>
-            <div class="mt-1 text-[22px] font-semibold tabular-nums">{report.brokenLinks.length}</div>
+            <div
+                class={`mt-1 text-[24px] font-semibold tabular-nums ${report.brokenLinks.length > 0 ? "text-destructive" : "text-foreground"}`}
+            >
+                {report.brokenLinks.length}
+            </div>
         </div>
     </div>
 
@@ -69,7 +82,11 @@ const severityClass = {
                                 >
                                     {article.title}
                                 </a>
-                                <span class="badge badge-draft">{article.status}</span>
+                                <StatusBadge
+                                    status={article.status === "published" ? "published" : "draft"}
+                                >
+                                    {article.status}
+                                </StatusBadge>
                                 <span class="font-mono text-[11px] text-muted-foreground">
                                     /{article.slug}/
                                 </span>
@@ -108,20 +125,22 @@ const severityClass = {
         {
             report.brokenLinks.length > 0 ? (
                 <div class="overflow-x-auto">
-                    <table class="w-full min-w-[560px] text-left text-[13px]">
+                    <table class="w-full text-left text-[13px]">
                     <thead class="border-b bg-muted/50 text-[12px] uppercase tracking-wide text-muted-foreground">
                         <tr>
-                            <th class="px-5 py-2.5 font-medium">Article</th>
-                            <th class="px-5 py-2.5 font-medium">Link</th>
-                            <th class="px-5 py-2.5 font-medium">Text</th>
+                            <th scope="col" class="px-5 py-2.5 font-medium">Article</th>
+                            <th scope="col" class="px-5 py-2.5 font-medium">Link</th>
+                            <th scope="col" class="hidden px-5 py-2.5 font-medium md:table-cell">Text</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y">
                         {report.brokenLinks.map((link) => (
                             <tr>
-                                <td class="px-5 py-2.5 font-mono text-xs">/{link.articleSlug}/</td>
-                                <td class="px-5 py-2.5 font-mono text-xs">{link.path}</td>
-                                <td class="px-5 py-2.5 text-muted-foreground">{link.text || "—"}</td>
+                                <td class="break-all px-5 py-2.5 font-mono text-xs">/{link.articleSlug}/</td>
+                                <td class="break-all px-5 py-2.5 font-mono text-xs">{link.path}</td>
+                                <td class="hidden px-5 py-2.5 text-muted-foreground md:table-cell">
+                                    {link.text || "—"}
+                                </td>
                             </tr>
                         ))}
                     </tbody>
@@ -150,19 +169,19 @@ const severityClass = {
         {
             report.externalLinks.length > 0 ? (
                 <div class="overflow-x-auto">
-                    <table class="w-full min-w-[560px] text-left text-[13px]">
+                    <table class="w-full text-left text-[13px]">
                     <thead class="border-b bg-muted/50 text-[12px] uppercase tracking-wide text-muted-foreground">
                         <tr>
-                            <th class="px-5 py-2.5 font-medium">URL</th>
-                            <th class="px-5 py-2.5 font-medium">Cited by</th>
-                            <th class="px-5 py-2.5 text-right font-medium">Result</th>
+                            <th scope="col" class="px-5 py-2.5 font-medium">URL</th>
+                            <th scope="col" class="hidden px-5 py-2.5 font-medium md:table-cell">Cited by</th>
+                            <th scope="col" class="px-5 py-2.5 text-right font-medium">Result</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y">
                         {report.externalLinks.map((link) => (
                             <tr data-external-row={link.href}>
-                                <td class="px-5 py-2.5 font-mono text-xs">{link.href}</td>
-                                <td class="px-5 py-2.5 text-muted-foreground">
+                                <td class="break-all px-5 py-2.5 font-mono text-xs">{link.href}</td>
+                                <td class="hidden px-5 py-2.5 text-muted-foreground md:table-cell">
                                     {link.articles.length} article{link.articles.length === 1
                                         ? ""
                                         : "s"}
@@ -170,6 +189,7 @@ const severityClass = {
                                 <td
                                     class="px-5 py-2.5 text-right font-mono text-xs text-muted-foreground"
                                     data-external-status
+                                    aria-live="polite"
                                 >
                                     not checked
                                 </td>
@@ -191,49 +211,62 @@ const severityClass = {
             const urls = rows.map((row) => row.dataset.externalRow).filter(Boolean) as string[];
             if (urls.length === 0) return;
 
+            const reset = () => {
+                button.disabled = false;
+                button.removeAttribute("aria-busy");
+                button.textContent = "Check external links";
+            };
+
             button.disabled = true;
+            button.setAttribute("aria-busy", "true");
             button.textContent = "Checking…";
             for (const row of rows) {
                 const cell = row.querySelector<HTMLElement>("[data-external-status]");
                 if (cell) cell.textContent = "…";
             }
 
-            const response = await fetch("/admin/api/quality/links/", {
-                method: "POST",
-                headers: { "content-type": "application/json" },
-                body: JSON.stringify({ urls }),
-            });
-            if (!response.ok) {
-                button.disabled = false;
-                button.textContent = "Check external links";
-                const body = (await response.json().catch(() => null)) as {
-                    error?: { message?: string };
-                } | null;
-                (window as Window & { toast?: (message: string) => void }).toast?.(
-                    body?.error?.message ?? "The check failed.",
-                );
-                return;
-            }
+            try {
+                const response = await fetch("/admin/api/quality/links/", {
+                    method: "POST",
+                    headers: { "content-type": "application/json" },
+                    body: JSON.stringify({ urls }),
+                });
+                if (!response.ok) {
+                    const body = (await response.json().catch(() => null)) as {
+                        error?: { message?: string };
+                    } | null;
+                    (window as Window & { toast?: (message: string) => void }).toast?.(
+                        body?.error?.message ?? "The check failed.",
+                    );
+                    return;
+                }
 
-            const results = (await response.json()) as {
-                url: string;
-                status: number | null;
-                error: string | null;
-            }[];
-            for (const result of results) {
-                const row = document.querySelector<HTMLElement>(
-                    `[data-external-row="${CSS.escape(result.url)}"]`,
+                const results = (await response.json()) as {
+                    url: string;
+                    status: number | null;
+                    error: string | null;
+                }[];
+                for (const result of results) {
+                    const row = document.querySelector<HTMLElement>(
+                        `[data-external-row="${CSS.escape(result.url)}"]`,
+                    );
+                    const cell = row?.querySelector<HTMLElement>("[data-external-status]");
+                    if (!cell) continue;
+                    const ok = Boolean(result.status && result.status < 400);
+                    cell.textContent = result.status
+                        ? `HTTP ${result.status}`
+                        : (result.error ?? "failed");
+                    cell.className = `px-5 py-2.5 text-right font-mono text-xs ${
+                        ok ? "text-foreground" : "text-destructive"
+                    }`;
+                }
+            } catch {
+                (window as Window & { toast?: (message: string) => void }).toast?.(
+                    "The check could not reach the server.",
                 );
-                const cell = row?.querySelector<HTMLElement>("[data-external-status]");
-                if (!cell) continue;
-                cell.textContent = result.status ? `HTTP ${result.status}` : (result.error ?? "failed");
-                cell.className =
-                    result.status && result.status < 400
-                        ? "px-5 py-2.5 text-right font-mono text-xs text-emerald-600"
-                        : "px-5 py-2.5 text-right font-mono text-xs text-destructive";
+            } finally {
+                reset();
             }
-            button.disabled = false;
-            button.textContent = "Check external links";
         });
     </script>
 </AdminLayout>

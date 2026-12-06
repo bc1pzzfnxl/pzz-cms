@@ -1,4 +1,6 @@
 import { convertToWebp, convertToWebpVariants, MEDIA_VARIANT_WIDTHS } from "@pzz-cms/core";
+import { Field, FieldLabel } from "@ui-sdk/react/field";
+import { Input } from "@ui-sdk/react/input";
 import { useState } from "react";
 import { toApiError } from "../../lib/client";
 
@@ -8,12 +10,13 @@ import { toApiError } from "../../lib/client";
  */
 export default function MediaUpload() {
   const [busy, setBusy] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const [alt, setAlt] = useState("");
-  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   async function upload(file: File) {
     setBusy(true);
-    setMessage(null);
+    setError(null);
     try {
       const { blob, width, height } = await convertToWebp(file);
       const variants = await convertToWebpVariants(
@@ -38,44 +41,79 @@ export default function MediaUpload() {
 
       const res = await fetch("/admin/api/media/", { method: "POST", body: form });
       if (!res.ok) {
-        const error = await toApiError(res);
-        throw new Error(error.message);
+        const apiError = await toApiError(res);
+        throw new Error(apiError.message);
       }
-      setMessage("Image uploaded.");
       window.location.reload();
-    } catch (error) {
-      setMessage(`Error: ${error instanceof Error ? error.message : String(error)}`);
+    } catch (uploadError) {
+      setError(uploadError instanceof Error ? uploadError.message : String(uploadError));
     } finally {
       setBusy(false);
     }
   }
 
+  const takeFile = (file: File | undefined) => {
+    if (file) void upload(file);
+  };
+
   return (
     <div className="card p-4">
-      <label className="field-label" htmlFor="media-alt">
-        Alt text (optional, editable later)
-      </label>
-      <input
-        id="media-alt"
-        className="input mb-3 max-w-md"
-        value={alt}
-        placeholder="Describe the image: subject, source, date"
-        onChange={(event) => setAlt(event.target.value)}
-      />
-      <label className={`dropzone block ${busy ? "opacity-60" : ""}`}>
+      <Field name="alt">
+        <FieldLabel className="field-label">Alt text</FieldLabel>
+        <Input
+          data-testid="media-alt"
+          className="input max-w-md"
+          value={alt}
+          placeholder="Describe the image: subject, source, date"
+          onChange={(event) => setAlt(event.target.value)}
+        />
+        <p className="field-help max-w-md">
+          Stored with the image and reused by the site and the Markdown copy.
+        </p>
+      </Field>
+
+      <label
+        className={`dropzone mt-3 block ${
+          busy ? "pointer-events-none opacity-60" : dragging ? "border-foreground bg-muted/60" : ""
+        }`}
+        onDragOver={(event) => {
+          event.preventDefault();
+          if (!busy) setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(event) => {
+          event.preventDefault();
+          setDragging(false);
+          if (busy) return;
+          takeFile(event.dataTransfer.files?.[0]);
+        }}
+      >
         <input
+          id="media-file"
           type="file"
           accept="image/*"
           className="hidden"
           disabled={busy}
           onChange={(event) => {
-            const file = event.target.files?.[0];
-            if (file) void upload(file);
+            takeFile(event.target.files?.[0]);
+            event.target.value = "";
           }}
         />
-        {busy ? "Uploading…" : "Drop an image or click — converted to WebP in the browser"}
+        {busy
+          ? "Converting and uploading…"
+          : dragging
+            ? "Drop to upload"
+            : "Drop an image or click — converted to WebP in the browser"}
       </label>
-      {message && <p className="mt-2 text-[13px] text-muted-foreground">{message}</p>}
+      <p className="field-help">
+        1 MB maximum after conversion; 480 / 800 / 1200 variants are generated on upload.
+      </p>
+
+      {error && (
+        <p role="alert" className="field-error">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
