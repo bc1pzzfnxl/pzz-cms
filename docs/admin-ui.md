@@ -22,6 +22,8 @@ screen map and the conventions the UI follows.
 | `/admin/redirects/`  | 301 management                                    |
 | `/admin/webhooks/`   | IndexNow and signed outbound hooks                |
 
+`/admin/apparence/` (French slug) is a permanent 301 to `/admin/appearance/`.
+
 ## Conventions
 
 - **Monochrome first.** Status chips use `StatusBadge` (`published`, `draft`,

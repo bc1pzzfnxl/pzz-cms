@@ -16,6 +16,6 @@ deploy script is dropped.
 
 ## Consequences
 
-- D1, R2 and Cloudflare Access bindings work without workarounds.
+- D1 and R2 bindings work without workarounds.
 - One deployment target, one `wrangler.jsonc`.
 - The old Pages script is removed from the blog during the swap (phase P7).

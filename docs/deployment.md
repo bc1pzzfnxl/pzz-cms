@@ -12,15 +12,20 @@ These files are code, and changes flow from `pzz-cms` to a deployment:
 
 - `apps/site/**` (public pages, layout, middleware, styles, astro config)
 - `packages/core/**` (content module, helpers, MDX components)
-- `tests/**`, `scripts/**`, `migrations/**`
+- `tests/site/**`, `tests/helpers.ts`, `scripts/**` (except the CMS-only
+  `scripts/e2e-cms.ts`), `migrations/**`
 - `package.json`, `bun.lock`, `vitest.config.ts`, `playwright.config.ts`,
   `biome.json`, `tsconfig.json`
 - `docs/**`, `README.md`, `AGENTS.md`, `CONTRIBUTING.md`, `SECURITY.md`, `PLAN.md`
 
+`tests/cms/**` and `scripts/e2e-cms.ts` only make sense where `apps/cms` exists.
+A normal deployment without the admin keeps its own test set and scripts.
+
 `package.json` is shared, but a deployment without `apps/cms` (the normal case)
-keeps its own `typecheck`/`build`/`dev:cms` scripts: the template's filters
-reference `@pzz-cms/cms` and would fail. Sync the scripts you need
-(`content:watch`, `fonts`, `deploy`, …) instead of overwriting the file.
+keeps its own `typecheck`/`build`/`dev:cms`/`e2e:cms` scripts and a site-only
+`playwright.config.ts`: the template's filters reference `@pzz-cms/cms` and
+would fail. Sync the scripts and project list you need (`content:watch`, `fonts`,
+`deploy`, …) instead of overwriting the file.
 
 Never sync `apps/cms/**`: the admin is local-only and lives in the template
 repository alone.

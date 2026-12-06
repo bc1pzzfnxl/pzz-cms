@@ -3,6 +3,13 @@
 - **Status**: accepted
 - **Date**: 2026-10-29
 
+> **Update 2026-12-06.** The split and the no-auth decision still hold. The
+> local dev workflow changed after this ADR: `bun run dev` now starts both apps
+> against local D1/R2, `bun run dev:cms` is the local admin only, and
+> `bun run admin:prod` is the explicit opt-in for production bindings. The
+> `wrangler dev --remote` lines below describe the original cutover, not the
+> current default.
+
 ## Context
 
 The admin (React + MDXEditor + better-auth + Tailwind) shipped inside the same
@@ -18,8 +25,10 @@ lives in Cloudflare (D1/R2).
 Split the repository into bun workspaces:
 
 - `apps/site` (`@pzz-cms/site`) — the public site. The **only deployable app**.
-- `apps/cms` (`@pzz-cms/cms`) — the admin. **Never deployed**; it runs locally
-  with `wrangler dev --remote` and writes directly to the production D1/R2.
+- `apps/cms` (`@pzz-cms/cms`) — the admin. **Never deployed**. It originally
+  ran with `wrangler dev --remote` and wrote directly to production D1/R2;
+  today the default is local D1/R2 and `admin:prod` is the explicit remote mode
+  (see the update above).
 - `packages/core` (`@pzz-cms/core`) — the shared content module, helpers and
   MDX components.
 
@@ -29,7 +38,9 @@ secrets — "as if it had never existed". Localhost is the security boundary.
 Builds are split by command, not by flag inside one app:
 
 - `bun run build:site` / `bun run build:cms`
-- `bun run dev` (site on a local D1) / `bun run dev:cms` (admin on `--remote`)
+- Originally: `bun run dev` (site on a local D1) / `bun run dev:cms` (admin on
+  `--remote`). Current: `bun run dev` starts both on local D1/R2, and
+  `admin:prod` is the remote mode.
 
 Turborepo was considered and deferred: at two apps plus one package, bun's
 `--filter` already gives parallel, dependency-ordered execution, while turbo's

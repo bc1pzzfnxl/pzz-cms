@@ -119,9 +119,9 @@ to the database directly.
 ## Admin (CMS app)
 
 The `/admin` area, living in `apps/cms` (`@pzz-cms/cms`). It runs **locally
-only** through `wrangler dev --remote` and writes directly to the production
-D1/R2. It is never deployed and has no authentication: localhost is the
-boundary. See ADR 0008.
+only**: `bun run dev` / `bun run dev:cms` target local D1/R2, and
+`bun run admin:prod` explicitly switches to production bindings. It is never
+deployed and has no authentication: localhost is the boundary. See ADR 0008.
 
 ## Template
 
