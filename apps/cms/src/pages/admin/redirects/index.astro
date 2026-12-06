@@ -96,6 +96,8 @@ const totalHits = redirects.reduce((sum, redirect) => sum + redirect.hits, 0);
     }
 
     <script>
+        import { confirmAction } from "../../../lib/confirm";
+
         const toast = (message: string) =>
             (window as Window & { toast?: (message: string) => void }).toast?.(message);
 
@@ -103,7 +105,13 @@ const totalHits = redirects.reduce((sum, redirect) => sum + redirect.hits, 0);
             button.addEventListener("click", async () => {
                 const fromPath = button.dataset.redirectDelete;
                 if (!fromPath) return;
-                if (!window.confirm(`Delete the redirect from ${fromPath}?`)) return;
+
+                const yes = await confirmAction({
+                    title: `Delete the redirect from ${fromPath}?`,
+                    description: "The old path stops redirecting immediately.",
+                    confirmLabel: "Delete redirect",
+                });
+                if (!yes) return;
 
                 button.disabled = true;
                 button.textContent = "Deleting…";

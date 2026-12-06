@@ -4,6 +4,7 @@ import { env } from "cloudflare:workers";
 import { createContent } from "@pzz-cms/core";
 import AdminCommand from "../components/admin/AdminCommand";
 import AdminToaster from "../components/admin/AdminToaster";
+import ConfirmHost from "../components/admin/ConfirmHost";
 import MobileNav from "../components/admin/MobileNav";
 import ThemeToggle from "../components/admin/ThemeToggle";
 
@@ -291,5 +292,6 @@ const mobileGroups = groups.map((group) => ({
         </div>
 
         <AdminToaster client:load />
+        <ConfirmHost client:load />
     </body>
 </html>

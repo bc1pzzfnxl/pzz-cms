@@ -208,6 +208,80 @@
 .btn-sm {
   @apply h-[30px] px-2.5 text-[12.5px];
 }
+/* ui-sdk's shared confirm host renders unstyled parts: match the admin shell. */
+[data-slot="alert-dialog-content"] {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(420px, calc(100vw - 2rem));
+  height: fit-content;
+  max-height: calc(100vh - 2rem);
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) * 1.4);
+  background: var(--card);
+  color: var(--card-foreground);
+  padding: 1.5rem;
+  box-shadow: 0 24px 60px -20px rgb(0 0 0 / 0.35);
+}
+[data-slot="alert-dialog-content"]::backdrop {
+  background: rgb(0 0 0 / 0.35);
+}
+[data-slot="alert-dialog-title"] {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+[data-slot="alert-dialog-description"] {
+  margin-top: 0.5rem;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+}
+[data-slot="alert-dialog-content"] > div:last-child {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+[data-slot="alert-dialog-close"] {
+  display: inline-flex;
+  height: 2.25rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: calc(var(--radius) * 0.8);
+  padding: 0 0.875rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--foreground);
+  transition:
+    background-color 0.12s ease,
+    opacity 0.12s ease,
+    transform 0.12s var(--ease-out);
+}
+[data-slot="alert-dialog-close"]:hover {
+  background: var(--accent);
+}
+[data-slot="alert-dialog-close"]:last-child {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+[data-slot="alert-dialog-close"]:last-child:hover {
+  opacity: 0.88;
+}
+[data-slot="alert-dialog-close"]:active {
+  transform: scale(0.98);
+}
+[data-slot="alert-dialog-close"]:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="alert-dialog-close"]:active {
+    transform: none;
+  }
+}
 .filter-segment {
   @apply h-8 rounded px-2.5 text-[12.5px];
 }

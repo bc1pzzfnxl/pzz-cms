@@ -1,9 +1,8 @@
-import { confirm } from "@ui-sdk/react/alert-dialog";
 import { Field, FieldLabel } from "@ui-sdk/react/field";
 import { Input } from "@ui-sdk/react/input";
-import { OverlayHost } from "@ui-sdk/react/overlays";
 import { useState } from "react";
 import { toApiError } from "../../lib/client";
+import { confirmAction } from "../../lib/confirm";
 
 type Category = {
   id: string;
@@ -79,7 +78,7 @@ export default function CategoryManager({ initial }: Props) {
   }
 
   async function remove(id: string) {
-    const yes = await confirm({
+    const yes = await confirmAction({
       title: "Delete this category?",
       description: "Its articles become uncategorized. This cannot be undone.",
       confirmLabel: "Delete category",
@@ -232,7 +231,6 @@ export default function CategoryManager({ initial }: Props) {
           </div>
         )}
       </div>
-      <OverlayHost />
     </div>
   );
 }

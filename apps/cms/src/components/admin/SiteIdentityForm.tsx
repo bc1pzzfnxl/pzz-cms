@@ -1,11 +1,10 @@
 import type { SiteConfig } from "@pzz-cms/core";
-import { confirm } from "@ui-sdk/react/alert-dialog";
 import { Field, FieldLabel } from "@ui-sdk/react/field";
 import { Input } from "@ui-sdk/react/input";
-import { OverlayHost } from "@ui-sdk/react/overlays";
 import { Textarea } from "@ui-sdk/react/textarea";
 import { useEffect, useState } from "react";
 import { toApiError } from "../../lib/client";
+import { confirmAction } from "../../lib/confirm";
 
 interface Props {
   initial: SiteConfig;
@@ -117,7 +116,7 @@ export default function SiteIdentityForm({ initial }: Props) {
   }
 
   async function reset() {
-    const yes = await confirm({
+    const yes = await confirmAction({
       title: "Reset the site identity?",
       description: "The name, canonical URL, author and logo return to the template defaults.",
       confirmLabel: "Reset to defaults",
@@ -376,7 +375,6 @@ export default function SiteIdentityForm({ initial }: Props) {
           </div>
         </aside>
       </div>
-      <OverlayHost />
     </form>
   );
 }

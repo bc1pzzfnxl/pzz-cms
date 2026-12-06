@@ -216,6 +216,8 @@ const formatDateTime = (value: string | null) => {
     }
 
     <script>
+        import { confirmAction } from "../../../lib/confirm";
+
         const toast = (message: string) =>
             (window as Window & { toast?: (message: string) => void }).toast?.(message);
 
@@ -237,8 +239,13 @@ const formatDateTime = (value: string | null) => {
                 const id = button.dataset.hookId;
                 const action = button.dataset.hookAction;
                 if (!id || !action) return;
-                if (action === "delete" && !window.confirm("Delete this webhook and its log?")) {
-                    return;
+                if (action === "delete") {
+                    const yes = await confirmAction({
+                        title: "Delete this webhook and its log?",
+                        description: "The endpoint stops receiving events immediately.",
+                        confirmLabel: "Delete webhook",
+                    });
+                    if (!yes) return;
                 }
 
                 const original = button.textContent ?? "";
@@ -314,7 +321,12 @@ const formatDateTime = (value: string | null) => {
         document
             .querySelector("[data-indexnow-disable]")
             ?.addEventListener("click", async (event) => {
-                if (!window.confirm("Disable IndexNow and delete the key?")) return;
+                const yes = await confirmAction({
+                    title: "Disable IndexNow and delete the key?",
+                    description: "Search engines stop receiving publish notifications.",
+                    confirmLabel: "Disable IndexNow",
+                });
+                if (!yes) return;
                 const button = event.currentTarget as HTMLButtonElement;
                 button.disabled = true;
                 button.textContent = "Disabling…";
