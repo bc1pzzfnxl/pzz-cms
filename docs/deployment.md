@@ -11,24 +11,26 @@ Never copy a deployment-specific file back into the template.
 These files are code, and changes flow from `pzz-cms` to a deployment:
 
 - `apps/site/**` (public pages, layout, middleware, styles, astro config)
+- `apps/cms/**` (local admin; only when the deployment keeps it, see below)
 - `packages/core/**` (content module, helpers, MDX components)
-- `tests/site/**`, `tests/helpers.ts`, `scripts/**` (except the CMS-only
-  `scripts/e2e-cms.ts`), `migrations/**`
+- `tests/site/**`, `tests/helpers.ts`, `scripts/**`, `migrations/**`
 - `package.json`, `bun.lock`, `vitest.config.ts`, `playwright.config.ts`,
   `biome.json`, `tsconfig.json`
 - `docs/**`, `README.md`, `AGENTS.md`, `CONTRIBUTING.md`, `SECURITY.md`, `PLAN.md`
 
 `tests/cms/**` and `scripts/e2e-cms.ts` only make sense where `apps/cms` exists.
-A normal deployment without the admin keeps its own test set and scripts.
+A single-repo deployment that keeps the admin syncs them too; a site-only
+deployment keeps its own test set and scripts.
 
-`package.json` is shared, but a deployment without `apps/cms` (the normal case)
-keeps its own `typecheck`/`build`/`dev:cms`/`e2e:cms` scripts and a site-only
+`package.json` is shared, but a deployment without `apps/cms` keeps its own
+`typecheck`/`build`/`dev:cms`/`e2e:cms` scripts and a site-only
 `playwright.config.ts`: the template's filters reference `@pzz-cms/cms` and
 would fail. Sync the scripts and project list you need (`content:watch`, `fonts`,
 `deploy`, …) instead of overwriting the file.
 
-Never sync `apps/cms/**`: the admin is local-only and lives in the template
-repository alone.
+A deployment can be **site-only** (the default) or the **single-repo variant**
+(it keeps `apps/cms` and `content/`). In both cases the admin is local-only and
+never deployed; only `apps/site` is.
 
 ## What belongs to a deployment
 
@@ -74,9 +76,27 @@ bun run db:migrate:remote           # warn, confirm, apply, verify
 the committed config. `--check` is read-only; the guarded deploy refuses to
 upload while a migration is pending.
 
+## Single-repo variant
+
+A private deployment may keep `apps/cms` and `content/` and track the template
+through Git. The two histories are linked (merge commit of 2026-12-06), so a
+normal merge brings the code in:
+
+```bash
+git fetch upstream
+git merge upstream/main
+```
+
+Keep the deployment's `packages/core/src/lib/site.ts`, `apps/site/public/**
+assets, `content/`, `docs/template-vs-blog.md`and the gitignored`apps/*/wrangler.local.jsonc`files. Then`bun install`, `bun run check`and`bun run build:site`. Only `apps/site`is deployed. The destructive CMS suite
+only runs through`bun run e2e:cms`(the`PZZ_E2E` marker) and refuses a remote
+admin.
+
 ## Sync procedure
 
-A deployment only ever receives shared code; the admin stays behind.
+A site-only deployment only ever receives shared code; the admin stays behind.
+A single-repo deployment merges the whole tree and keeps its local files (see
+above).
 
 ```
 ┌───────────────────────┐
@@ -102,8 +122,8 @@ A deployment only ever receives shared code; the admin stays behind.
 1. Make the change in `pzz-cms`, on a `feat/…`, `fix/…` or `chore/…` branch.
 2. Run `bun run check`, `bun run build:site` and `bun run build:cms` there;
    let CI pass.
-3. Copy only the shared files listed above into the deployment (never
-   `apps/cms`).
+3. Site-only: copy only the shared files listed above (never `apps/cms`).
+   Single-repo: merge `upstream/main` and keep the local files (see above).
 4. Check the deployment diff: it must not contain `site.ts`, Wrangler config,
    secrets, content or generated assets.
 5. Run `bun run check` and `bun run build:site` in the deployment, push, let

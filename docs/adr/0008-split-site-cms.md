@@ -9,6 +9,12 @@
 > `bun run admin:prod` is the explicit opt-in for production bindings. The
 > `wrangler dev --remote` lines below describe the original cutover, not the
 > current default.
+>
+> A deployment may also be the **single-repo variant**: it keeps `apps/cms` next
+> to `apps/site` and `content/`, and syncs the template with
+> `git merge upstream/main`. The admin is never deployed in either variant, and
+> the destructive CMS e2e only runs through `bun run e2e:cms` (the `PZZ_E2E`
+> marker). See `docs/deployment.md`.
 
 ## Context
 
@@ -53,8 +59,9 @@ cache wins need more contributors and packages (see
   auth leave its bundle. No auth routes, no secrets.
 - Editing requires the author's machine with Cloudflare auth (wrangler login).
   Remote editing is gone.
-- The deployment repository (`my-blog-deploy`) contains `apps/site` +
-  `packages/core` only; never `apps/cms` (`docs/deployment.md`).
+- A site-only deployment repository (`my-blog-deploy`) contains `apps/site` +
+  `packages/core` only. The single-repo variant keeps `apps/cms` and `content/`
+  and merges the template; see the update above.
 - Better-auth tables (`user`, `session`, `account`, `verification`) are dropped
   from production D1 and the `AUTH_*`/`BETTER_AUTH_*` secrets removed at cutover
   (runbook in `docs/backup.md`).

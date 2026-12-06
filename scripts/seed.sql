@@ -5,6 +5,7 @@ DELETE FROM articles;
 DELETE FROM redirects;
 DELETE FROM categories;
 DELETE FROM series;
+DELETE FROM snippets;
 DELETE FROM documents;
 
 INSERT INTO categories (id, slug, name, description, position) VALUES
@@ -12,6 +13,13 @@ INSERT INTO categories (id, slug, name, description, position) VALUES
 
 INSERT INTO series (id, slug, name, description) VALUES
   ('seed-series-1', 'manuscrits', 'Les manuscrits', 'Un parcours en deux parties.');
+
+-- Demo identity for local development only: previews and canonical links point
+-- at the local site. A saved identity in the admin is never overwritten.
+INSERT INTO settings (key, value) VALUES (
+  'site',
+  '{"name":"pzz-cms démo","url":"http://127.0.0.1:8787","description":"Site vitrine de démonstration, en local seulement.","tagline":"Développer le CMS sans toucher au blog.","locale":"fr","logo":"","defaultCover":"","contactEmail":"","author":{"name":"Démo","url":"http://127.0.0.1:8787","bio":"Compte de démonstration.","sameAs":[]}}'
+) ON CONFLICT(key) DO NOTHING;
 
 INSERT INTO articles (id, slug, title, description, body_mdx, body_html, status, lang, published_at) VALUES
   ('seed-1', 'premier-article', 'Premier article', 'Résumé du premier article.', '# Premier article
@@ -53,5 +61,16 @@ VALUES (
   '{"meta":{"titre":"Programme modèle"},"themes":[]}',
   'published',
   '2026-02-01T00:00:00Z'
+);
+
+-- Snippet fixture: the Insert menu lists it next to the component templates.
+INSERT INTO snippets (id, name, body_mdx) VALUES (
+  'seed-snippet-1',
+  'Encart démo',
+  '<Callout type="tip">
+
+Un encart réutilisable inséré depuis le menu Insert.
+
+</Callout>'
 );
 

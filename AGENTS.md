@@ -13,7 +13,8 @@ a deployable public site and a local-only admin (bun workspaces). Read
 ## Layout
 
 - `apps/site/` — public site (the only deployable app)
-- `apps/cms/` — local admin; runs with `wrangler dev --remote`, never deployed
+- `apps/cms/` — local admin; local D1/R2 by default (`admin:prod` uses remote
+  bindings), never deployed
 - `packages/core/` — shared content module, libs, MDX components
 - `migrations/` — D1 migrations (copied into both apps for tooling that reads them next to the config)
 - `scripts/` — content-sync, content-import, media-gc, migrate, parity,
@@ -59,8 +60,10 @@ available on your `PATH`; `scripts/dev-cms.ts` drives wrangler with it.
   runtime, never inline in components.
 - `pzz-cms` is the upstream template; the blog is a deployment. Never copy a
   deployment's `site.ts`, Wrangler config, secrets, content or generated assets
-  into the template. The deployment only ever syncs `apps/site` +
-  `packages/core` — never `apps/cms`. See `docs/deployment.md`.
+  into the template. A site-only deployment syncs `apps/site` + `packages/core`
+  only; the single-repo variant keeps `apps/cms` and `content/` and merges
+  `upstream/main`. In both cases, only `apps/site` is deployed. See
+  `docs/deployment.md`.
 - There is no auth: do not reintroduce one without an ADR. The CMS is
   localhost-only.
 - Keep the blog design in `apps/site/src/layouts/MainLayout.astro`. Do not run
