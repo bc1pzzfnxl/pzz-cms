@@ -57,10 +57,10 @@ const drafts = articles.length - published;
                 aria-label="Search articles"
             />
         </div>
-        <div class="flex items-center gap-1 rounded-md border p-0.5">
-            <button type="button" class="btn btn-sm btn-ghost" data-filter-status="all">All</button>
-            <button type="button" class="btn btn-sm btn-ghost" data-filter-status="published">Published</button>
-            <button type="button" class="btn btn-sm btn-ghost" data-filter-status="draft">Drafts</button>
+        <div class="flex h-9 items-center gap-1 rounded-md border p-0.5">
+            <button type="button" class="btn filter-segment btn-ghost" data-filter-status="all">All</button>
+            <button type="button" class="btn filter-segment btn-ghost" data-filter-status="published">Published</button>
+            <button type="button" class="btn filter-segment btn-ghost" data-filter-status="draft">Drafts</button>
         </div>
         <select class="select" style="width: 190px" data-filter-category aria-label="Filter by category">
             <option value="">All categories</option>
@@ -97,7 +97,8 @@ const drafts = articles.length - published;
     <div class="card overflow-hidden">
         {
             articles.length > 0 ? (
-                <table class="data-table" data-articles-table>
+                <div class="overflow-x-auto">
+                    <table class="data-table min-w-[720px]" data-articles-table>
                     <thead>
                         <tr>
                             <th class="w-8">
@@ -181,7 +182,8 @@ const drafts = articles.length - published;
                             </tr>
                         ))}
                     </tbody>
-                </table>
+                    </table>
+                </div>
             ) : (
                 <p class="p-6 text-sm text-muted-foreground">No articles yet. Create the first one with "New article".</p>
             )

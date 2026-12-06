@@ -63,6 +63,7 @@
 
 :root {
   color-scheme: light;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
@@ -159,7 +160,16 @@
   transition:
     background-color 0.12s ease,
     opacity 0.12s ease,
-    border-color 0.12s ease;
+    border-color 0.12s ease,
+    transform 0.12s var(--ease-out);
+}
+.btn:active {
+  transform: scale(0.98);
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn:active {
+    transform: none;
+  }
 }
 .btn:focus-visible {
   outline: 2px solid var(--ring);
@@ -185,6 +195,9 @@
 }
 .btn-sm {
   @apply h-[30px] px-2.5 text-[12.5px];
+}
+.filter-segment {
+  @apply h-8 rounded px-2.5 text-[12.5px];
 }
 .badge {
   @apply inline-flex items-center gap-1 rounded-full border border-transparent px-2.5 py-[2px] text-xs font-medium whitespace-nowrap;

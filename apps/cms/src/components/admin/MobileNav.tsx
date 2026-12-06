@@ -64,7 +64,7 @@ export default function MobileNav({ groups, siteUrl, siteName }: Props) {
                 >
                   {item.label}
                   {item.count !== null && item.count !== undefined ? (
-                    <span className="ml-auto rounded-full bg-sidebar-accent px-2 py-0.5 text-[10.5px] text-sidebar-accent-foreground">
+                    <span className="ml-auto rounded-full border border-sidebar-border bg-background/70 px-2 py-0.5 text-[10.5px] text-sidebar-accent-foreground">
                       {item.count}
                     </span>
                   ) : null}

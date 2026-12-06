@@ -87,7 +87,8 @@ export default function AdminCommand({ groups, recent, siteUrl }: Props) {
         className="group flex h-9 w-full items-center gap-2 rounded-lg border bg-background px-3 text-left text-[13px] text-muted-foreground transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         <Search className="size-4 shrink-0" aria-hidden="true" />
-        <span className="truncate">Search pages, articles, actions…</span>
+        <span className="truncate sm:hidden">Search…</span>
+        <span className="hidden truncate sm:inline">Search pages, articles, actions…</span>
         <span className="ml-auto hidden rounded border bg-muted px-1.5 py-0.5 font-mono text-[10.5px] text-muted-foreground sm:inline">
           Ctrl K
         </span>

@@ -147,7 +147,12 @@ const nothingToFix = issues.length === 0 && attention.staleDraftCount === 0;
                         </ul>
                     </div>
                 )}
-                <div class="space-y-2">
+                <div
+                    class:list={[
+                        "space-y-2",
+                        attention.staleDraftCount === 0 && "md:col-span-2",
+                    ]}
+                >
                     {issues.map((issue) => (
                         <div class="flex items-baseline gap-2 text-[13px]">
                             <span class="font-semibold tabular-nums">{issue.count}</span>
@@ -162,7 +167,7 @@ const nothingToFix = issues.length === 0 && attention.staleDraftCount === 0;
         )}
     </div>
 
-    <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <div class="card p-5">
             <div class="flex items-center justify-between text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
                 Published
@@ -228,7 +233,7 @@ const nothingToFix = issues.length === 0 && attention.staleDraftCount === 0;
                             <line x1="0" y1="108" x2="520" y2="108" />
                             <line x1="0" y1="150" x2="520" y2="150" />
                         </g>
-                        {bars.map((bar, index) => (
+                        {bars.map((bar) => (
                             <>
                                 <rect
                                     x={bar.x}
@@ -237,7 +242,7 @@ const nothingToFix = issues.length === 0 && attention.staleDraftCount === 0;
                                     height={bar.height}
                                     rx={4}
                                     fill="var(--foreground)"
-                                    opacity={0.35 + (index / Math.max(1, bars.length - 1)) * 0.55}
+                                    opacity={0.8}
                                 />
                                 <text
                                     x={bar.x + 19}
@@ -269,7 +274,7 @@ const nothingToFix = issues.length === 0 && attention.staleDraftCount === 0;
             }
         </div>
 
-        <div class="card p-5">
+        <div class="card flex flex-col p-5">
             <div class="text-[14px] font-medium">By category</div>
             {categories.length > 0 ? (
                 <div class="mt-4 space-y-3.5">
@@ -291,7 +296,9 @@ const nothingToFix = issues.length === 0 && attention.staleDraftCount === 0;
             ) : (
                 <p class="mt-4 text-sm text-muted-foreground">No categories.</p>
             )}
-            <a href="/admin/categories/" class="btn btn-outline btn-sm mt-5 w-full justify-center">Manage categories</a>
+            <div class="mt-auto pt-5">
+                <a href="/admin/categories/" class="btn btn-outline btn-sm w-full justify-center">Manage categories</a>
+            </div>
         </div>
     </div>
 
