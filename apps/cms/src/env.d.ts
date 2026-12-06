@@ -1,7 +1,7 @@
 /**
  * Cloudflare bindings and environment used by the local CMS. Same bindings as
- * the site: the CMS writes to the production D1/R2 through `wrangler dev
- * --remote`.
+ * the site: local dev uses local D1/R2, while `bun run admin:prod` opts into
+ * the production resources through `wrangler dev --remote`.
  */
 declare module "cloudflare:workers" {
   export const env: {

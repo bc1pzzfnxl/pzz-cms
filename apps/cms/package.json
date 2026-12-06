@@ -3,7 +3,7 @@
   "type": "module",
   "version": "0.1.0",
   "private": true,
-  "description": "Local-only admin of pzz-cms. Runs via wrangler dev --remote against production D1/R2.",
+  "description": "Local-only admin of pzz-cms. Runs against local D1/R2 by default; admin:prod opts into production bindings.",
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",

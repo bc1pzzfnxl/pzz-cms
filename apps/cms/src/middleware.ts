@@ -10,10 +10,10 @@ const FORM_TYPES = new Set([
  * Same-origin guard for form POSTs, replacing Astro's built-in checkOrigin
  * (disabled in astro.config.mjs).
  *
- * Astro compares the Origin header to request.url, which in
- * `wrangler dev --remote` is the remote preview URL — not the localhost
- * address the browser talks to — so every multipart POST (media upload)
- * would be rejected. The Host header is rewritten the same way.
+ * Astro compares the Origin header to request.url, which under
+ * `wrangler dev --remote` (`admin:prod`) is the remote preview URL — not the
+ * localhost address the browser talks to — so every multipart POST (media
+ * upload) would be rejected. The Host header is rewritten the same way.
  *
  * The CMS app is local-only (ADR 0008): the dev proxy binds to loopback and
  * the remote preview URL is token-gated, so the only legitimate clients are

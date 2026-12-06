@@ -10,10 +10,10 @@ export default defineConfig({
   // `wrangler dev --remote` happy (remote mode requires an id).
   session: false,
   // Astro's built-in checkOrigin compares the Origin header to request.url,
-  // which in `wrangler dev --remote` is the remote preview URL, not the
-  // localhost address the browser talks to. The same check is re-implemented
-  // against loopback origins in src/middleware.ts (ADR 0008: the CMS app is
-  // local-only).
+  // which under `wrangler dev --remote` (`admin:prod`) is the remote preview
+  // URL, not the localhost address the browser talks to. The same check is
+  // re-implemented against loopback origins in src/middleware.ts (ADR 0008:
+  // the CMS app is local-only).
   security: { checkOrigin: false },
   adapter: cloudflare({
     // The local CMS can build against a deployment's real ids via a
