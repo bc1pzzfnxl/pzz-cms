@@ -2,6 +2,7 @@
 import { env } from "cloudflare:workers";
 import { createContent } from "@pzz-cms/core";
 import AdminLayout from "../../../layouts/AdminLayout.astro";
+import { StatusBadge } from "../../../components/spectrumui/status-badge";
 
 const content = createContent(env.DB);
 const [hooks, indexNowKey] = await Promise.all([
@@ -74,7 +75,7 @@ const formatDateTime = (value: string | null) => {
         </div>
         {indexNowKey ? (
             <div class="mt-4 flex flex-wrap items-center gap-2 text-[13px]">
-                <span class="badge badge-published">active</span>
+                <StatusBadge status="published">active</StatusBadge>
                 <code class="rounded-md border px-2 py-1 font-mono text-xs">{indexNowKey}</code>
                 <a
                     class="text-xs underline"
@@ -95,7 +96,7 @@ const formatDateTime = (value: string | null) => {
     <div class="card mb-4 p-6">
         <div class="text-[15px] font-medium">New webhook</div>
         <form class="mt-4 space-y-4" data-webhook-form>
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid gap-3 md:grid-cols-2">
                 <div>
                     <label class="field-label" for="hook-name">Name</label>
                     <input id="hook-name" name="name" class="input" placeholder="Discord — new posts" required />
@@ -134,9 +135,9 @@ const formatDateTime = (value: string | null) => {
                                 <div class="flex items-center gap-2">
                                     <span class="font-medium">{hook.name}</span>
                                     {hook.active ? (
-                                        <span class="badge badge-published">active</span>
+                                        <StatusBadge status="published">active</StatusBadge>
                                     ) : (
-                                        <span class="badge badge-draft">disabled</span>
+                                        <StatusBadge status="draft">disabled</StatusBadge>
                                     )}
                                 </div>
                                 <div class="mt-1 break-all font-mono text-xs text-muted-foreground">
@@ -311,3 +312,5 @@ const formatDateTime = (value: string | null) => {
             });
     </script>
 </AdminLayout>
+
+

@@ -22,7 +22,7 @@ const site = await content.getSite();
         </div>
     </div>
 
-    <form class="grid grid-cols-[1fr_340px] items-start gap-4" data-site-form>
+    <form class="grid items-start gap-4 xl:grid-cols-[1fr_340px]" data-site-form>
         <div class="space-y-4">
             <div class="card space-y-4 p-6">
                 <div class="text-[15px] font-medium">Identity</div>
@@ -48,7 +48,7 @@ const site = await content.getSite();
                         rows="3"
                     >{site.description}</textarea>
                 </div>
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid gap-3 md:grid-cols-2">
                     <div>
                         <label class="field-label" for="site-url">Canonical URL</label>
                         <input
@@ -91,7 +91,7 @@ const site = await content.getSite();
 
             <div class="card space-y-4 p-6">
                 <div class="text-[15px] font-medium">Author</div>
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid gap-3 md:grid-cols-2">
                     <div>
                         <label class="field-label" for="author-name">Name</label>
                         <input
@@ -156,7 +156,7 @@ const site = await content.getSite();
             </div>
         </div>
 
-        <aside class="card sticky top-24 p-5">
+        <aside class="card p-5 xl:sticky xl:top-24">
             <div class="text-[12px] uppercase tracking-wide text-muted-foreground">Preview</div>
             <div class="mt-3 border-b pb-3">
                 <div class="truncate text-[15px] font-medium" data-preview-name>{site.name}</div>
@@ -262,3 +262,5 @@ const site = await content.getSite();
         });
     </script>
 </AdminLayout>
+
+

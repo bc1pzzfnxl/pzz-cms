@@ -16,7 +16,7 @@ for (const article of report.articles) {
 
 const severityClass = {
   error: "text-destructive",
-  warning: "text-amber-600",
+  warning: "text-foreground",
   info: "text-muted-foreground",
 } as const;
 ---
@@ -43,7 +43,7 @@ const severityClass = {
         </div>
         <div class="card p-4">
             <div class="text-[12px] uppercase tracking-wide text-muted-foreground">Warnings</div>
-            <div class="mt-1 text-[22px] font-semibold tabular-nums text-amber-600">
+            <div class="mt-1 text-[22px] font-semibold tabular-nums text-foreground">
                 {counts.warning}
             </div>
         </div>
@@ -107,7 +107,8 @@ const severityClass = {
         </div>
         {
             report.brokenLinks.length > 0 ? (
-                <table class="w-full text-left text-[13px]">
+                <div class="overflow-x-auto">
+                    <table class="w-full min-w-[560px] text-left text-[13px]">
                     <thead class="border-b bg-muted/50 text-[12px] uppercase tracking-wide text-muted-foreground">
                         <tr>
                             <th class="px-5 py-2.5 font-medium">Article</th>
@@ -125,6 +126,7 @@ const severityClass = {
                         ))}
                     </tbody>
                 </table>
+                </div>
             ) : (
                 <p class="p-5 text-sm text-muted-foreground">
                     Every internal link resolves to an article, document, category or static route.
@@ -147,7 +149,8 @@ const severityClass = {
         </div>
         {
             report.externalLinks.length > 0 ? (
-                <table class="w-full text-left text-[13px]">
+                <div class="overflow-x-auto">
+                    <table class="w-full min-w-[560px] text-left text-[13px]">
                     <thead class="border-b bg-muted/50 text-[12px] uppercase tracking-wide text-muted-foreground">
                         <tr>
                             <th class="px-5 py-2.5 font-medium">URL</th>
@@ -174,6 +177,7 @@ const severityClass = {
                         ))}
                     </tbody>
                 </table>
+                </div>
             ) : (
                 <p class="p-5 text-sm text-muted-foreground">No external link yet.</p>
             )
@@ -233,3 +237,5 @@ const severityClass = {
         });
     </script>
 </AdminLayout>
+
+

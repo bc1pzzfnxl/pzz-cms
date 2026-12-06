@@ -33,7 +33,7 @@ const modeLabel = { light: "Light", dark: "Dark" } as const;
         </div>
     </div>
 
-    <div class="grid grid-cols-2 items-start gap-4">
+    <div class="grid items-start gap-4 xl:grid-cols-2">
         <div class="space-y-4">
             {
                 (["light", "dark"] as const).map((mode) => (
@@ -79,7 +79,7 @@ const modeLabel = { light: "Light", dark: "Dark" } as const;
             }
         </div>
 
-        <div class="card overflow-hidden" style="position: sticky; top: 88px;">
+        <div class="card overflow-hidden xl:sticky xl:top-[88px]">
             <div class="flex items-center justify-between border-b px-5 py-3">
                 <div class="text-[15px] font-medium">Preview</div>
                 <div class="flex items-center gap-1 rounded-md border p-0.5">
@@ -256,3 +256,4 @@ const modeLabel = { light: "Light", dark: "Dark" } as const;
         renderPreview();
     </script>
 </AdminLayout>
+

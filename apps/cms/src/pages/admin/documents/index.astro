@@ -3,6 +3,7 @@ import { env } from "cloudflare:workers";
 import { createContent } from "@pzz-cms/core";
 import DocumentUpload from "../../../components/admin/DocumentUpload";
 import AdminLayout from "../../../layouts/AdminLayout.astro";
+import { StatusBadge } from "../../../components/spectrumui/status-badge";
 
 const content = createContent(env.DB);
 const documents = await content.listDocuments();
@@ -33,44 +34,47 @@ const drafts = documents.length - published;
     <div class="card overflow-hidden">
         {
             documents.length > 0 ? (
-                <table class="data-table">
-                    <thead>
-                        <tr>
-                            <th>Title</th>
-                            <th>Slug</th>
-                            <th>Status</th>
-                            <th>Updated</th>
-                            <th class="w-[100px]" />
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {documents.map((document) => (
+                <div class="overflow-x-auto">
+                    <table class="data-table min-w-[640px]">
+                        <thead>
                             <tr>
-                                <td>
-                                    <a href={`/admin/documents/${document.id}`} class="font-medium hover:underline">
-                                        {document.title}
-                                    </a>
-                                </td>
-                                <td class="font-mono text-xs text-muted-foreground">/{document.slug}/</td>
-                                <td>
-                                    {document.status === "published" ? (
-                                        <span class="badge badge-published">published</span>
-                                    ) : (
-                                        <span class="badge badge-draft">draft</span>
-                                    )}
-                                </td>
-                                <td class="text-muted-foreground">{formatDate(document.updatedAt)}</td>
-                                <td class="text-right">
-                                    <a href={`/admin/documents/${document.id}`} class="btn btn-ghost btn-sm">
-                                        Edit
-                                    </a>
-                                </td>
+                                <th>Title</th>
+                                <th>Slug</th>
+                                <th>Status</th>
+                                <th>Updated</th>
+                                <th class="w-[100px]" />
                             </tr>
-                        ))}
-                    </tbody>
-                </table>
+                        </thead>
+                        <tbody>
+                            {documents.map((document) => (
+                                <tr>
+                                    <td>
+                                        <a href={`/admin/documents/${document.id}`} class="font-medium hover:underline">
+                                            {document.title}
+                                        </a>
+                                    </td>
+                                    <td class="font-mono text-xs text-muted-foreground">/{document.slug}/</td>
+                                    <td>
+                                        <StatusBadge status={document.status}>{document.status}</StatusBadge>
+                                    </td>
+                                    <td class="text-muted-foreground">{formatDate(document.updatedAt)}</td>
+                                    <td class="text-right">
+                                        <a href={`/admin/documents/${document.id}`} class="btn btn-ghost btn-sm">
+                                            Edit
+                                        </a>
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
             ) : (
-                <p class="p-6 text-sm text-muted-foreground">No documents. Import a .json file.</p>
+                <div class="p-10 text-center">
+                    <p class="text-sm font-medium">No documents yet</p>
+                    <p class="mt-1 text-[13px] text-muted-foreground">
+                        Import a JSON document to create a standalone page.
+                    </p>
+                </div>
             )
         }
     </div>

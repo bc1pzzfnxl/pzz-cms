@@ -1,3 +1,5 @@
+import { confirm } from "@ui-sdk/react/alert-dialog";
+import { OverlayHost } from "@ui-sdk/react/overlays";
 import { useState } from "react";
 import { toApiError } from "../../lib/client";
 
@@ -77,9 +79,12 @@ export default function CategoryManager({ initial }: Props) {
   }
 
   async function remove(id: string) {
-    if (!window.confirm("Delete this category? Its articles become uncategorized.")) {
-      return;
-    }
+    const yes = await confirm({
+      title: "Delete this category?",
+      description: "Its articles become uncategorized. This cannot be undone.",
+      confirmLabel: "Delete category",
+    });
+    if (!yes) return;
     const res = await fetch(`/admin/api/categories/${id}/`, { method: "DELETE" });
     if (!res.ok) {
       const error = await toApiError(res);
@@ -110,7 +115,7 @@ export default function CategoryManager({ initial }: Props) {
         }}
       >
         <div className="text-[15px] font-medium">New category</div>
-        <div className="mt-3 grid grid-cols-2 gap-3">
+        <div className="mt-3 grid gap-3 md:grid-cols-2">
           <div>
             <label className="field-label" htmlFor="category-name">
               Name
@@ -155,7 +160,7 @@ export default function CategoryManager({ initial }: Props) {
       <div className="card overflow-hidden">
         {categories.length > 0 ? (
           <div>
-            <div className="flex items-center gap-3 border-b px-4 py-2.5 text-[13px] font-medium text-muted-foreground">
+            <div className="hidden items-center gap-3 border-b px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground sm:flex">
               <span className="w-[52px]">Order</span>
               <span className="flex-1">Name and description</span>
               <span className="w-20" />
@@ -163,13 +168,13 @@ export default function CategoryManager({ initial }: Props) {
             {categories.map((category, index) => (
               <div
                 key={category.id}
-                className="flex items-center gap-3 border-b px-4 py-3 last:border-b-0"
+                className="grid gap-3 border-b px-4 py-3 last:border-b-0 sm:grid-cols-[52px_1fr_auto] sm:items-start"
               >
-                <div className="flex w-[52px] flex-col gap-1">
+                <div className="flex gap-1 sm:w-[52px] sm:flex-col">
                   <button
                     type="button"
                     aria-label="Move up"
-                    className="btn btn-ghost btn-sm h-6 px-1.5 text-xs disabled:opacity-30"
+                    className="btn btn-ghost btn-sm h-7 flex-1 px-1.5 text-xs disabled:opacity-30 sm:flex-none"
                     disabled={index === 0}
                     onClick={() => void move(index, -1)}
                   >
@@ -178,18 +183,18 @@ export default function CategoryManager({ initial }: Props) {
                   <button
                     type="button"
                     aria-label="Move down"
-                    className="btn btn-ghost btn-sm h-6 px-1.5 text-xs disabled:opacity-30"
+                    className="btn btn-ghost btn-sm h-7 flex-1 px-1.5 text-xs disabled:opacity-30 sm:flex-none"
                     disabled={index === categories.length - 1}
                     onClick={() => void move(index, 1)}
                   >
                     ↓
                   </button>
                 </div>
-                <div className="flex-1 space-y-2">
-                  <div className="flex items-center gap-3">
+                <div className="min-w-0 space-y-2">
+                  <div className="flex flex-wrap items-center gap-3">
                     <input
                       aria-label={`Name of ${category.name}`}
-                      className={inputClass}
+                      className="input min-w-0 flex-1"
                       defaultValue={category.name}
                       onBlur={(event) => {
                         const value = event.target.value.trim();
@@ -197,13 +202,13 @@ export default function CategoryManager({ initial }: Props) {
                           void update(category.id, { name: value });
                       }}
                     />
-                    <span className="font-mono text-xs text-muted-foreground">
+                    <span className="font-mono text-[11px] text-muted-foreground">
                       /{category.slug}/
                     </span>
                   </div>
                   <input
                     aria-label={`Description of ${category.name}`}
-                    className={inputClass}
+                    className="input"
                     defaultValue={category.description ?? ""}
                     placeholder="Description shown on /categorie/…"
                     onBlur={(event) => {
@@ -216,7 +221,7 @@ export default function CategoryManager({ initial }: Props) {
                 </div>
                 <button
                   type="button"
-                  className="btn btn-outline btn-sm text-destructive"
+                  className="btn btn-ghost btn-sm justify-self-start text-destructive sm:justify-self-end"
                   onClick={() => void remove(category.id)}
                 >
                   Delete
@@ -225,9 +230,15 @@ export default function CategoryManager({ initial }: Props) {
             ))}
           </div>
         ) : (
-          <p className="p-6 text-sm text-muted-foreground">No categories.</p>
+          <div className="p-8 text-center">
+            <p className="text-sm font-medium">No categories yet</p>
+            <p className="mt-1 text-[13px] text-muted-foreground">
+              Create the first one above to group articles and drive the breadcrumb.
+            </p>
+          </div>
         )}
       </div>
+      <OverlayHost />
     </div>
   );
 }

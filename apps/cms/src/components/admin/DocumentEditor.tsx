@@ -107,7 +107,7 @@ export default function DocumentEditor({ initial }: Props) {
     >
       <div className="grid gap-4 md:grid-cols-2">
         <div>
-          <label className="block text-sm font-medium" htmlFor="title">
+          <label className="field-label" htmlFor="title">
             Title
           </label>
           <input
@@ -119,7 +119,7 @@ export default function DocumentEditor({ initial }: Props) {
           />
         </div>
         <div>
-          <label className="block text-sm font-medium" htmlFor="slug">
+          <label className="field-label" htmlFor="slug">
             Slug
           </label>
           <input
@@ -133,7 +133,7 @@ export default function DocumentEditor({ initial }: Props) {
       </div>
 
       <div>
-        <label className="block text-sm font-medium" htmlFor="description">
+        <label className="field-label" htmlFor="description">
           Description (SEO)
         </label>
         <textarea
@@ -147,7 +147,7 @@ export default function DocumentEditor({ initial }: Props) {
 
       <div className="grid gap-6 md:grid-cols-2">
         <div>
-          <span className="block text-sm font-medium">JSON</span>
+          <span className="field-label">JSON</span>
           <textarea
             data-testid="document-json"
             className="textarea mt-1 h-[28rem] font-mono text-xs"
@@ -163,7 +163,7 @@ export default function DocumentEditor({ initial }: Props) {
         </div>
 
         <div>
-          <span className="block text-sm font-medium">Preview</span>
+          <span className="field-label">Preview</span>
           <div className="mt-1 h-[28rem] overflow-auto rounded-md border px-4 py-3">
             {jsonError ? (
               <p className="text-sm text-destructive">Invalid JSON.</p>

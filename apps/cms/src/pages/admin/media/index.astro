@@ -19,7 +19,7 @@ const unused = media.filter((item) => (usage[item.r2Key] ?? 0) === 0).length;
 
     <MediaUpload client:load />
 
-    <div class="mt-4 flex items-center gap-2.5">
+    <div class="mt-4 flex flex-wrap items-center gap-2.5">
         <div class="relative">
             <svg
                 viewBox="0 0 24 24"
@@ -50,7 +50,7 @@ const unused = media.filter((item) => (usage[item.r2Key] ?? 0) === 0).length;
 
     {
         media.length > 0 ? (
-            <div class="mt-4 grid grid-cols-4 gap-4" data-media-grid>
+            <div class="mt-4 grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4" data-media-grid>
                 {media.map((item) => (
                     <div
                         class="card overflow-hidden"
@@ -154,3 +154,4 @@ const unused = media.filter((item) => (usage[item.r2Key] ?? 0) === 0).length;
         }
     </script>
 </AdminLayout>
+

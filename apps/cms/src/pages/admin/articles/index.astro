@@ -3,6 +3,7 @@ import { env } from "cloudflare:workers";
 import { createContent } from "@pzz-cms/core";
 import { readingMinutes } from "@pzz-cms/core";
 import AdminLayout from "../../../layouts/AdminLayout.astro";
+import { StatusBadge } from "../../../components/spectrumui/status-badge";
 
 const content = createContent(env.DB);
 const [articles, categories] = await Promise.all([content.listAll(), content.listCategories()]);
@@ -140,14 +141,26 @@ const drafts = articles.length - published;
                                     <a href={`/admin/${article.id}`} class="font-medium hover:underline">
                                         {article.title}
                                     </a>
-                                    <div class="mt-0.5 text-xs text-muted-foreground">/{article.slug}/</div>
-                                    {(!article.hasDescription || !article.hasCover || article.missingAlt) && (
-                                        <div class="mt-1 flex flex-wrap gap-1">
-                                            {!article.hasDescription && <span class="badge badge-warn">No description</span>}
-                                            {!article.hasCover && <span class="badge badge-warn">No cover</span>}
-                                            {article.missingAlt && <span class="badge badge-warn">Missing alt</span>}
-                                        </div>
-                                    )}
+                                    <div class="mt-1 flex flex-wrap items-center gap-1.5">
+                                        <span class="font-mono text-[10.5px] text-muted-foreground">
+                                            /{article.slug}/
+                                        </span>
+                                        {!article.hasDescription && (
+                                            <StatusBadge status="warning" className="px-2 py-0.5 text-[10px]">
+                                                No description
+                                            </StatusBadge>
+                                        )}
+                                        {!article.hasCover && (
+                                            <StatusBadge status="warning" className="px-2 py-0.5 text-[10px]">
+                                                No cover
+                                            </StatusBadge>
+                                        )}
+                                        {article.missingAlt && (
+                                            <StatusBadge status="warning" className="px-2 py-0.5 text-[10px]">
+                                                Missing alt
+                                            </StatusBadge>
+                                        )}
+                                    </div>
                                 </td>
                                 <td>
                                     {article.categoryId && categoryNames.has(article.categoryId) ? (
@@ -157,11 +170,7 @@ const drafts = articles.length - published;
                                     )}
                                 </td>
                                 <td>
-                                    {article.status === "published" ? (
-                                        <span class="badge badge-published">published</span>
-                                    ) : (
-                                        <span class="badge badge-draft">draft</span>
-                                    )}
+                                    <StatusBadge status={article.status}>{article.status}</StatusBadge>
                                 </td>
                                 <td class="text-muted-foreground" title={`${article.words} words`}>
                                     {readingMinutes(article.words)} min
@@ -185,7 +194,12 @@ const drafts = articles.length - published;
                     </table>
                 </div>
             ) : (
-                <p class="p-6 text-sm text-muted-foreground">No articles yet. Create the first one with "New article".</p>
+                <div class="p-10 text-center">
+                    <p class="text-sm font-medium">No articles yet</p>
+                    <p class="mt-1 text-[13px] text-muted-foreground">
+                        Start with a draft, then publish it when the metadata and cover are ready.
+                    </p>
+                </div>
             )
         }
         <div class="flex items-center justify-between border-t px-4 py-3 text-[13px] text-muted-foreground">
@@ -422,3 +436,4 @@ const drafts = articles.length - published;
         filterRows();
     </script>
 </AdminLayout>
+
