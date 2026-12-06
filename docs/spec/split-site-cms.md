@@ -78,8 +78,9 @@ pzz-cms/
 ## Deployment repo (my-blog-deploy)
 
 Syncs `apps/site` + `packages/core` + `migrations/` + `scripts/` + root
-`package.json`/lockfile + docs. Never `apps/cms`. `deployment.md`
-rewritten accordingly.
+`package.json`/lockfile + docs. Never `apps/cms` in the site-only variant; the
+single-repo variant keeps `apps/cms` and `content/` and merges `upstream/main`.
+`deployment.md` describes both.
 
 ## CI
 

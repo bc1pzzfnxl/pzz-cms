@@ -214,6 +214,7 @@ To import a Markdown blog instead of starting from scratch, follow the
 ## Updating from the template
 
 `pzz-cms` is the upstream template. Your repository is a deployment: code flows
-from the template to your repository, never the reverse, and never `apps/cms`.
-The exact rules and the sync procedure are in
-[`docs/deployment.md`](./deployment.md).
+from the template to your repository, never the reverse. A site-only deployment
+syncs `apps/site` + `packages/core`; the single-repo variant keeps `apps/cms`
+and `content/` and merges `upstream/main`. The exact rules and the sync
+procedure are in [`docs/deployment.md`](./deployment.md).
