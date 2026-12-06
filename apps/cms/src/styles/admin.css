@@ -429,6 +429,29 @@ input[type="file"]::file-selector-button:hover {
   @apply rounded-t-md;
 }
 
+/* MDXEditor's default muted toolbar text is below the AA contrast threshold. */
+#admin-main .mdxeditor [role="combobox"],
+#admin-main .mdxeditor [role="combobox"] span {
+  color: var(--foreground);
+}
+
+/* MDXEditor ships a light palette; map it to the admin tokens in dark mode. */
+.dark .mdxeditor {
+  --basePageBg: var(--card);
+  --baseBase: var(--background);
+  --baseBgSubtle: var(--muted);
+  --baseBg: var(--muted);
+  --baseBgHover: var(--accent);
+  --baseBgActive: var(--accent);
+  --baseLine: var(--border);
+  --baseBorder: var(--border);
+  --baseBorderHover: var(--ring);
+  --baseSolid: var(--muted-foreground);
+  --baseSolidHover: var(--foreground);
+  --baseText: var(--muted-foreground);
+  --baseTextContrast: var(--foreground);
+}
+
 /* Live preview of article MDX (uses the real compiler). */
 .mdx-preview {
   font-size: 1rem;

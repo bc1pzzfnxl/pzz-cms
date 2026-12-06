@@ -179,7 +179,7 @@ export default function SiteIdentityForm({ initial }: Props) {
       </div>
 
       <div className="grid items-start gap-4 xl:grid-cols-[1fr_340px]">
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <div className="card space-y-4 p-6">
             <div className="text-[15px] font-medium">Identity</div>
 
@@ -332,7 +332,7 @@ export default function SiteIdentityForm({ initial }: Props) {
           </div>
         </div>
 
-        <aside className="card p-5 xl:sticky xl:top-24">
+        <aside className="card min-w-0 p-5 xl:sticky xl:top-24">
           <div className="text-[12px] uppercase tracking-wide text-muted-foreground">Preview</div>
           <div className="mt-3 border-b pb-3">
             <div className="truncate text-[15px] font-medium" data-preview-name>
@@ -369,7 +369,7 @@ export default function SiteIdentityForm({ initial }: Props) {
                 <span className="grid size-10 place-items-center rounded-md border bg-background text-sm font-semibold text-foreground">
                   {initials(site.name)}
                 </span>
-                <span className="text-[11px]">No logo preview</span>
+                <span className="text-[11px] text-foreground/70">No logo preview</span>
               </div>
             )}
           </div>

@@ -1071,6 +1071,7 @@ export default function ArticleEditor({ initial, categories, siteUrl }: Props) {
                 type="file"
                 accept="image/*"
                 data-testid="cover-input"
+                aria-label="Upload a cover image"
                 disabled={uploading}
                 onChange={(event) => {
                   const file = event.target.files?.[0];
@@ -1193,7 +1194,7 @@ export default function ArticleEditor({ initial, categories, siteUrl }: Props) {
 
             <div className="grid grid-cols-2 gap-3">
               <div className="overflow-hidden rounded-md border">
-                <div className="flex h-[110px] items-center justify-center bg-muted text-xs text-muted-foreground">
+                <div className="flex h-[110px] items-center justify-center bg-muted text-xs text-foreground/70">
                   {socialImage ? (
                     <img src={socialImage} alt="" className="h-full w-full object-cover" />
                   ) : (

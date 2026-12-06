@@ -89,7 +89,7 @@ export default function AdminCommand({ groups, recent, siteUrl }: Props) {
         <Search className="size-4 shrink-0" aria-hidden="true" />
         <span className="truncate sm:hidden">Search…</span>
         <span className="hidden truncate sm:inline">Search pages, articles, actions…</span>
-        <span className="ml-auto hidden rounded border bg-muted px-1.5 py-0.5 font-mono text-[10.5px] text-muted-foreground sm:inline">
+        <span className="ml-auto hidden rounded border bg-muted px-1.5 py-0.5 font-mono text-[10.5px] text-foreground/70 sm:inline">
           Ctrl K
         </span>
       </DialogTrigger>
