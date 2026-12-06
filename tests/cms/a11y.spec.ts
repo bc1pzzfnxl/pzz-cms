@@ -7,6 +7,7 @@ const PAGES = [
   "/admin/articles/",
   "/admin/categories/",
   "/admin/series/",
+  "/admin/snippets/",
   "/admin/documents/",
   "/admin/files/",
   "/admin/media/",

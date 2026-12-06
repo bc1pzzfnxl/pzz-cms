@@ -33,6 +33,7 @@ export const POST: APIRoute = async ({ request }) => {
   const inUse =
     references.articles.length > 0 ||
     references.documents.length > 0 ||
+    references.snippets.length > 0 ||
     references.identity.logo ||
     references.identity.defaultCover;
   if (inUse && !confirmed) {
@@ -83,6 +84,7 @@ export const POST: APIRoute = async ({ request }) => {
   const report = {
     articles: 0,
     documents: 0,
+    snippets: 0,
     revisions: 0,
     identity: false,
   };
@@ -113,6 +115,15 @@ export const POST: APIRoute = async ({ request }) => {
       document.rev,
     );
     report.documents += 1;
+  }
+
+  for (const reference of references.snippets) {
+    const snippet = await content.getSnippetById(reference.id);
+    if (!snippet) continue;
+    await content.updateSnippet(snippet.id, {
+      bodyMdx: replaceMediaKeyInText(snippet.bodyMdx, oldKey, newKey),
+    });
+    report.snippets += 1;
   }
 
   if (references.identity.logo || references.identity.defaultCover) {

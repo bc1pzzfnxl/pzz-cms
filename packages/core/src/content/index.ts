@@ -25,6 +25,7 @@ import type {
   CreateDocumentInput,
   CreateMediaInput,
   CreateSeriesInput,
+  CreateSnippetInput,
   CreateWebhookInput,
   Database,
   Document,
@@ -34,6 +35,7 @@ import type {
   MediaReferenceArticle,
   MediaReferenceDocument,
   MediaReferenceRevision,
+  MediaReferenceSnippet,
   MediaReferences,
   MediaRevisionContent,
   MediaRow,
@@ -43,10 +45,13 @@ import type {
   SeriesNavigation,
   SeriesRow,
   SeriesSummary,
+  Snippet,
+  SnippetRow,
   UpdateArticleInput,
   UpdateCategoryInput,
   UpdateDocumentInput,
   UpdateSeriesInput,
+  UpdateSnippetInput,
   UpdateWebhookInput,
   Webhook,
   WebhookDelivery,
@@ -107,6 +112,7 @@ export interface DashboardStats {
   media: number;
   categories: number;
   series: number;
+  snippets: number;
   /** Published articles per month, oldest first (six months max). */
   publicationsByMonth: { month: string; count: number }[];
   /** Published article count per category, highest first. */
@@ -271,6 +277,13 @@ export interface Content {
   /** Renumber the series 1..n in the given order. */
   reorderSeries(seriesId: string, articleIds: string[]): Promise<void>;
 
+  // MDX snippets
+  listSnippets(): Promise<Snippet[]>;
+  getSnippetById(id: string): Promise<Snippet | null>;
+  createSnippet(input: CreateSnippetInput): Promise<Snippet>;
+  updateSnippet(id: string, input: UpdateSnippetInput): Promise<Snippet>;
+  deleteSnippet(id: string): Promise<void>;
+
   // JSON documents
   listDocuments(): Promise<AdminDocumentSummary[]>;
   listFullDocuments(): Promise<Document[]>;
@@ -417,6 +430,14 @@ export function createContent(db: Database): Content {
       for (const key of keys) add(key);
     }
 
+    const { results: snippets } = await db
+      .prepare("SELECT body_mdx FROM snippets")
+      .all<{ body_mdx: string }>();
+    for (const row of snippets) {
+      const keys = new Set(mediaKeysInMarkdown(row.body_mdx));
+      for (const key of keys) add(key);
+    }
+
     // The site logo and default cover are media keys too: an image used there
     // is not an orphan, and `media:gc` must keep it.
     const siteRow = await db
@@ -553,6 +574,24 @@ export function createContent(db: Database): Content {
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     };
+  }
+
+  function toSnippet(row: SnippetRow): Snippet {
+    return {
+      id: row.id,
+      name: row.name,
+      bodyMdx: row.body_mdx,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    };
+  }
+
+  async function getSnippetById(id: string): Promise<Snippet | null> {
+    const row = await db
+      .prepare("SELECT id, name, body_mdx, created_at, updated_at FROM snippets WHERE id = ?")
+      .bind(id)
+      .first<SnippetRow>();
+    return row ? toSnippet(row) : null;
   }
 
   async function getSeriesById(id: string): Promise<Series | null> {
@@ -1314,6 +1353,15 @@ export function createContent(db: Database): Content {
         });
       }
 
+      const snippets: MediaReferenceSnippet[] = [];
+      const { results: snippetRows } = await db
+        .prepare("SELECT id, name, body_mdx FROM snippets ORDER BY name COLLATE NOCASE ASC")
+        .all<{ id: string; name: string; body_mdx: string }>();
+      for (const row of snippetRows) {
+        if (!hasMediaKey(row.body_mdx, r2Key)) continue;
+        snippets.push({ id: row.id, name: row.name, inBody: true });
+      }
+
       const revisions: MediaReferenceRevision[] = [];
       const { results: revisionRows } = await db
         .prepare(
@@ -1346,6 +1394,7 @@ export function createContent(db: Database): Content {
       return {
         articles,
         documents,
+        snippets,
         revisions,
         identity: {
           logo: mediaKeyFromImageUrl(site.logo) === r2Key,
@@ -1424,6 +1473,7 @@ export function createContent(db: Database): Content {
         media,
         categories,
         series,
+        snippets,
       ] = await Promise.all([
         count("SELECT COUNT(*) AS n FROM articles WHERE status = 'published'"),
         count("SELECT COUNT(*) AS n FROM articles WHERE status = 'draft'"),
@@ -1432,6 +1482,7 @@ export function createContent(db: Database): Content {
         count("SELECT COUNT(*) AS n FROM media"),
         count("SELECT COUNT(*) AS n FROM categories"),
         count("SELECT COUNT(*) AS n FROM series"),
+        count("SELECT COUNT(*) AS n FROM snippets"),
       ]);
 
       const { results: months } = await db
@@ -1471,6 +1522,7 @@ export function createContent(db: Database): Content {
         media,
         categories,
         series,
+        snippets,
         publicationsByMonth: months.map((row) => ({ month: row.month, count: row.n })).reverse(),
         byCategory: perCategory.map((row) => ({ id: row.id, name: row.name, count: row.n })),
         recent: recent.map(toAdminSummary),
@@ -2044,6 +2096,60 @@ export function createContent(db: Database): Content {
           .bind(index + 1, articleId, seriesId)
           .run();
       }
+    },
+
+    // ── MDX snippets ──────────────────────────────────────────────────────
+    async listSnippets() {
+      const { results } = await db
+        .prepare(
+          "SELECT id, name, body_mdx, created_at, updated_at FROM snippets ORDER BY name COLLATE NOCASE ASC",
+        )
+        .all<SnippetRow>();
+      return results.map(toSnippet);
+    },
+
+    getSnippetById,
+
+    async createSnippet(input) {
+      const id = crypto.randomUUID();
+      await db
+        .prepare("INSERT INTO snippets (id, name, body_mdx) VALUES (?, ?, ?)")
+        .bind(id, input.name.trim(), input.bodyMdx ?? "")
+        .run();
+
+      const snippet = await getSnippetById(id);
+      if (!snippet) throw new Error(`Snippet not found after insert: ${id}`);
+      return snippet;
+    },
+
+    async updateSnippet(id, input) {
+      const sets: string[] = [];
+      const values: unknown[] = [];
+      if (input.name !== undefined) {
+        sets.push("name = ?");
+        values.push(input.name.trim());
+      }
+      if (input.bodyMdx !== undefined) {
+        sets.push("body_mdx = ?");
+        values.push(input.bodyMdx);
+      }
+
+      if (sets.length > 0) {
+        sets.push("updated_at = ?");
+        values.push(now(), id);
+        await db
+          .prepare(`UPDATE snippets SET ${sets.join(", ")} WHERE id = ?`)
+          .bind(...values)
+          .run();
+      }
+
+      const snippet = await getSnippetById(id);
+      if (!snippet) throw new Error(`Snippet not found: ${id}`);
+      return snippet;
+    },
+
+    async deleteSnippet(id) {
+      await db.prepare("DELETE FROM snippets WHERE id = ?").bind(id).run();
     },
 
     // ── JSON documents ────────────────────────────────────────────────────

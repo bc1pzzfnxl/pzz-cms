@@ -112,6 +112,11 @@ known component tags as a safety net. An unknown tag still falls back to Source
 mode. If a tag was already saved with backslashes (`\<Callout`), remove it and
 paste the clean tag.
 
+Use the editor's **Insert** menu to add a component template at the cursor, or
+type `/` in an empty block to open the same menu. Saved snippets (the Snippets
+screen) are listed there too; each template lives in
+`apps/cms/src/lib/insert-templates.ts`.
+
 ### Available components
 
 | Component       | Use for                                                                       |

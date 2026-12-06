@@ -15,6 +15,7 @@ const references = media ? await content.listMediaReferences(media.r2Key) : null
 const usage =
   (references?.articles.length ?? 0) +
   (references?.documents.length ?? 0) +
+  (references?.snippets.length ?? 0) +
   (references?.identity.logo ? 1 : 0) +
   (references?.identity.defaultCover ? 1 : 0);
 
@@ -143,6 +144,22 @@ const formatDate = (value: string) => {
                                     </div>
                                 )}
 
+                                {references.snippets.length > 0 && (
+                                    <div>
+                                        <p class="text-muted-foreground">
+                                            Snippets ({references.snippets.length}) —{" "}
+                                            <a href="/admin/snippets/" class="hover:underline">
+                                                manage
+                                            </a>
+                                        </p>
+                                        <ul class="mt-1 divide-y">
+                                            {references.snippets.map((snippet) => (
+                                                <li class="py-1.5">{snippet.name}</li>
+                                            ))}
+                                        </ul>
+                                    </div>
+                                )}
+
                                 {(references.identity.logo ||
                                     references.identity.defaultCover) && (
                                     <div>
@@ -210,6 +227,7 @@ const formatDate = (value: string) => {
                                 ).length
                             }
                             documents={references.documents.length}
+                            snippets={references.snippets.length}
                             revisions={references.revisions.length}
                             identity={
                                 references.identity.logo || references.identity.defaultCover

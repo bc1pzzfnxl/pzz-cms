@@ -330,6 +330,13 @@ export interface MediaReferenceRevision {
   inBody: boolean;
 }
 
+/** A snippet whose body uses a media key. */
+export interface MediaReferenceSnippet {
+  id: string;
+  name: string;
+  inBody: boolean;
+}
+
 /** Site identity fields (logo, default cover) that may use a media key. */
 export interface MediaIdentityReferences {
   logo: boolean;
@@ -340,8 +347,36 @@ export interface MediaIdentityReferences {
 export interface MediaReferences {
   articles: MediaReferenceArticle[];
   documents: MediaReferenceDocument[];
+  snippets: MediaReferenceSnippet[];
   revisions: MediaReferenceRevision[];
   identity: MediaIdentityReferences;
+}
+
+/** A reusable MDX fragment inserted from the editor. */
+export interface Snippet {
+  id: string;
+  name: string;
+  bodyMdx: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SnippetRow {
+  id: string;
+  name: string;
+  body_mdx: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreateSnippetInput {
+  name: string;
+  bodyMdx?: string;
+}
+
+export interface UpdateSnippetInput {
+  name?: string;
+  bodyMdx?: string;
 }
 
 /** A revision with its content, rewritten when a media key is replaced. */

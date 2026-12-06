@@ -91,8 +91,15 @@ served through `srcset`/`sizes`. The original is the largest candidate.
 
 Uploading a new file for an existing image. The new bytes go under a new R2 key
 (so caches never serve the old picture); every reference — article bodies and
-covers, documents, article revisions, site identity — is rewritten, the compiled
-`body_html` is recompiled, then the old objects and row are deleted (ADR 0020).
+covers, documents, snippets, article revisions, site identity — is rewritten,
+the compiled `body_html` drops its derived dimensions so the site re-derives
+them, then the old objects and row are deleted (ADR 0020).
+
+## Snippet
+
+A named, reusable MDX fragment stored in the `snippets` table and inserted from
+the article editor's Insert menu (or by typing `/` in an empty block). The
+public site never reads the table: insertion copies the source into the article.
 
 ## Cover
 

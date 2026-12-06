@@ -1,0 +1,21 @@
+---
+import { env } from "cloudflare:workers";
+import SnippetManager from "../../../components/admin/SnippetManager";
+import { createContent } from "@pzz-cms/core";
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+
+const content = createContent(env.DB);
+const snippets = await content.listSnippets();
+---
+
+<AdminLayout title="Snippets">
+    <div class="mb-7">
+        <h1 class="text-[24px] font-semibold tracking-tight">Snippets</h1>
+        <p class="mt-1 text-sm text-muted-foreground">
+            Reusable MDX blocks, inserted from the article editor's Insert menu or by typing
+            <code>/</code> in an empty block.
+        </p>
+    </div>
+
+    <SnippetManager client:load initial={snippets} />
+</AdminLayout>
