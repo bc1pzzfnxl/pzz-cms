@@ -23,6 +23,19 @@ for (const path of PAGES) {
   });
 }
 
+for (const path of PAGES) {
+  test(`fits a 320px screen without horizontal overflow: ${path}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 844 });
+    await page.goto(path);
+    await page.waitForLoadState("load");
+
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(1);
+  });
+}
+
 test("keeps the redirect delete button reachable on mobile", async ({ page }) => {
   const fromPath = "/mobile-e2e/";
   await page.request.delete(`/admin/api/redirects/?from=${encodeURIComponent(fromPath)}`);
@@ -63,8 +76,17 @@ test("keeps the article editor usable on mobile", async ({ page }) => {
   const article = (await created.json()) as { id: string };
 
   try {
-    await page.setViewportSize({ width: 390, height: 844 });
+    await page.setViewportSize({ width: 320, height: 844 });
     await page.goto(`/admin/${article.id}`);
+    await waitForHydration(page);
+
+    const narrowOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(narrowOverflow).toBeLessThanOrEqual(1);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.reload();
     await waitForHydration(page);
 
     const descriptionHeight = await page
