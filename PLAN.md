@@ -703,7 +703,7 @@ The site was cleaned immediately and the database restored from the D1 Time
 Travel bookmark of `2026-12-05T22:57:00Z`, before the run. No real article,
 document or media was modified.
 
-Guard: `/admin/api/environment/` reports whether the admin runs remote,
-`tests/cms/global-setup.ts` refuses a remote target, and the admin shows a
-production banner. The destructive suite only runs through `bun run e2e:cms`,
-which owns the local D1/R2 stack.
+Guard: `/admin/api/environment/` reports whether the admin runs remote and
+whether it carries the `PZZ_E2E` marker; `tests/cms/global-setup.ts` only accepts
+a stack started by `bun run e2e:cms`, which owns the local D1/R2, and the admin
+shows a production banner.

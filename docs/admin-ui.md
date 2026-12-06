@@ -55,9 +55,10 @@ screen map and the conventions the UI follows.
   `apps/cms/src/lib/insert-templates.ts`: one per registered component, valid
   MDX, with placeholder text the author replaces.
 - **Remote mode.** `admin:prod` serves the admin through Wrangler's remote proxy.
-  `/admin/api/environment/` reports `remote: true`, the layout shows a production
-  banner, and the CMS e2e's global setup refuses that target. The suite creates
-  and deletes content; it only runs on the local stack.
+  `/admin/api/environment/` reports `remote` and `e2e`, the layout shows a
+  production banner, and the CMS e2e's global setup only accepts a stack started
+  by `bun run e2e:cms` (the `PZZ_E2E` marker). The suite creates and deletes
+  content; it only runs on that local stack.
 - **Cache.** The admin is localhost-only. There is no auth; do not add one
   without an ADR.
 

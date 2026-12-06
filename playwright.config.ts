@@ -18,6 +18,9 @@ export default defineConfig({
   // parallel makes assertions race.
   workers: 1,
   reporter: "list",
+  // The CMS suite is destructive; its setup refuses any stack not started by
+  // `bun run e2e:cms`. The setup is a no-op when only the site project runs.
+  globalSetup: "./tests/cms/global-setup.ts",
   projects: [
     {
       name: "site",
@@ -30,7 +33,6 @@ export default defineConfig({
     {
       name: "cms",
       testDir: "./tests/cms",
-      globalSetup: "./tests/cms/global-setup.ts",
       use: {
         baseURL: process.env.PLAYWRIGHT_CMS_BASE_URL ?? "http://127.0.0.1:8788",
         trace: "on-first-retry",
