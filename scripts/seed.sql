@@ -4,10 +4,14 @@
 DELETE FROM articles;
 DELETE FROM redirects;
 DELETE FROM categories;
+DELETE FROM series;
 DELETE FROM documents;
 
 INSERT INTO categories (id, slug, name, description, position) VALUES
   ('seed-cat-1', 'theologie', 'Théologie', 'Études bibliques et théologiques.', 0);
+
+INSERT INTO series (id, slug, name, description) VALUES
+  ('seed-series-1', 'manuscrits', 'Les manuscrits', 'Un parcours en deux parties.');
 
 INSERT INTO articles (id, slug, title, description, body_mdx, body_html, status, lang, published_at) VALUES
   ('seed-1', 'premier-article', 'Premier article', 'Résumé du premier article.', '# Premier article
@@ -20,6 +24,10 @@ Contenu du premier article.', '<p>Contenu du premier article.</p>', 'published',
   ('seed-noindex', 'page-cachee', 'Page cachée', 'Hors index.', '# Cachée', '<p>Contenu caché.</p>', 'published', 'fr', '2026-06-01T00:00:00Z');
 
 UPDATE articles SET category_id = 'seed-cat-1' WHERE id = 'seed-1';
+
+-- Editorial series fixture (B14): two published parts, read in order.
+UPDATE articles SET series_id = 'seed-series-1', series_order = 1 WHERE id = 'seed-1';
+UPDATE articles SET series_id = 'seed-series-1', series_order = 2 WHERE id = 'seed-2';
 
 -- Draft preview fixture (ADR 0010): a known token for the draft article.
 UPDATE articles SET preview_token = 'test-preview-token' WHERE id = 'seed-3';

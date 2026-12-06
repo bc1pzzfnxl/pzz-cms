@@ -122,10 +122,11 @@ bun run media:gc -- --bucket=<r2-bucket> --config=apps/site/wrangler.jsonc
 ```
 
 - `content:sync` writes one `.mdx` per article plus `categories.json`,
-  `media.json` and `manifest.json`. A private deployment can pass `--all` to
-  include drafts; the default mirrors published articles only. The frontmatter
-  carries the SEO overrides (`metaTitle`, `metaDescription`, `canonical`,
-  `noindex`), the stable `id` and the cover, so the mirror round-trips.
+  `series.json`, `media.json` and `manifest.json`. A private deployment can pass
+  `--all` to include drafts; the default mirrors published articles only. The
+  frontmatter carries the SEO overrides (`metaTitle`, `metaDescription`,
+  `canonical`, `noindex`), the stable `id`, the cover and the series
+  (`series`, `seriesOrder`), so the mirror round-trips.
 - `content:import` recompiles MDX and upserts the mirror into D1. It imports by
   `id` first, then by slug, creates a 301 on a slug rename, fires webhooks and
   IndexNow on publish, and writes the generated `id` back into a new file.

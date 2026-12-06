@@ -5,6 +5,7 @@ const PAGES = [
   "/admin/site/",
   "/admin/appearance/",
   "/admin/media/",
+  "/admin/series/",
   "/admin/quality/",
   "/admin/redirects/",
   "/admin/webhooks/",

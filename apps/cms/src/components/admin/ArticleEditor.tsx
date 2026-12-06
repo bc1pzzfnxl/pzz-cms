@@ -58,6 +58,8 @@ interface InitialArticle {
   ogImageKey: string | null;
   coverAlt: string | null;
   categoryId: string | null;
+  seriesId: string | null;
+  seriesOrder: number | null;
   createdAt: string | null;
   updatedAt: string | null;
   /** Optimistic concurrency token, sent back on save. */
@@ -71,6 +73,7 @@ interface InitialArticle {
 interface Props {
   initial: InitialArticle | null;
   categories: { id: string; name: string }[];
+  series: { id: string; name: string }[];
   /** Public site origin, for the SEO previews. */
   siteUrl: string;
 }
@@ -89,6 +92,8 @@ interface RecoveryDraft {
   bodyMdx: string;
   ogImageKey: string | null;
   categoryId: string | null;
+  seriesId: string | null;
+  seriesOrder: number | null;
   coverAlt: string;
   rev: number;
   metaTitle: string;
@@ -284,7 +289,7 @@ const jsxComponentDescriptors: JsxComponentDescriptor[] = [
 const componentNames = Object.keys(mdxComponents);
 const jsxPastePattern = new RegExp(`<\\s*(?:${componentNames.join("|")})\\b`);
 
-export default function ArticleEditor({ initial, categories, siteUrl }: Props) {
+export default function ArticleEditor({ initial, categories, series, siteUrl }: Props) {
   const articleId = initial?.id ?? null;
   const editorRef = useRef<MDXEditorMethods>(null);
 
@@ -298,6 +303,8 @@ export default function ArticleEditor({ initial, categories, siteUrl }: Props) {
   const [ogImageKey, setOgImageKey] = useState<string | null>(initial?.ogImageKey ?? null);
   const [coverAlt, setCoverAlt] = useState(initial?.coverAlt ?? "");
   const [categoryId, setCategoryId] = useState<string | null>(initial?.categoryId ?? null);
+  const [seriesId, setSeriesId] = useState<string | null>(initial?.seriesId ?? null);
+  const [seriesOrder, setSeriesOrder] = useState<number | null>(initial?.seriesOrder ?? null);
   const [metaTitle, setMetaTitle] = useState(initial?.metaTitle ?? "");
   const [metaDescription, setMetaDescription] = useState(initial?.metaDescription ?? "");
   const [canonicalUrl, setCanonicalUrl] = useState(initial?.canonicalUrl ?? "");
@@ -327,6 +334,8 @@ export default function ArticleEditor({ initial, categories, siteUrl }: Props) {
     bodyMdx,
     ogImageKey,
     categoryId,
+    seriesId,
+    seriesOrder,
     coverAlt,
     metaTitle,
     metaDescription,
@@ -478,6 +487,8 @@ export default function ArticleEditor({ initial, categories, siteUrl }: Props) {
         ogImageKey,
         coverAlt: coverAlt.trim() || null,
         categoryId,
+        seriesId,
+        seriesOrder: seriesId ? seriesOrder : null,
         metaTitle: metaTitle.trim() || null,
         metaDescription: metaDescription.trim() || null,
         canonicalUrl: canonicalUrl.trim() || null,
@@ -581,6 +592,8 @@ export default function ArticleEditor({ initial, categories, siteUrl }: Props) {
         bodyMdx,
         ogImageKey,
         categoryId,
+        seriesId,
+        seriesOrder,
         coverAlt,
         rev,
         metaTitle,
@@ -608,6 +621,8 @@ export default function ArticleEditor({ initial, categories, siteUrl }: Props) {
     bodyMdx,
     ogImageKey,
     categoryId,
+    seriesId,
+    seriesOrder,
     coverAlt,
     rev,
     metaTitle,
@@ -643,6 +658,8 @@ export default function ArticleEditor({ initial, categories, siteUrl }: Props) {
     setBodyMdx(recovery.bodyMdx);
     setOgImageKey(recovery.ogImageKey);
     setCategoryId(recovery.categoryId);
+    setSeriesId(recovery.seriesId);
+    setSeriesOrder(recovery.seriesOrder);
     setCoverAlt(recovery.coverAlt);
     setMetaTitle(recovery.metaTitle);
     setMetaDescription(recovery.metaDescription);
@@ -1042,6 +1059,52 @@ export default function ArticleEditor({ initial, categories, siteUrl }: Props) {
                   </option>
                 ))}
               </select>
+            </div>
+
+            <div>
+              <label className="field-label" htmlFor="series">
+                Series
+              </label>
+              <select
+                id="series"
+                data-testid="series"
+                className="select mt-1"
+                value={seriesId ?? ""}
+                onChange={(event) => {
+                  const next = event.target.value || null;
+                  setSeriesId(next);
+                  setSeriesOrder(next && next === initial?.seriesId ? seriesOrder : null);
+                }}
+              >
+                <option value="">No series</option>
+                {series.map((entry) => (
+                  <option key={entry.id} value={entry.id}>
+                    {entry.name}
+                  </option>
+                ))}
+              </select>
+              {seriesId && (
+                <div className="mt-3">
+                  <label className="field-label" htmlFor="series-order">
+                    Position in the series
+                  </label>
+                  <Input
+                    id="series-order"
+                    data-testid="series-order"
+                    className="input mt-1"
+                    type="number"
+                    min={1}
+                    value={seriesOrder === null ? "" : String(seriesOrder)}
+                    placeholder="Last"
+                    onChange={(event) =>
+                      setSeriesOrder(event.target.value ? Number(event.target.value) : null)
+                    }
+                  />
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Leave empty to add it at the end. Reorder the whole series on the Series page.
+                  </p>
+                </div>
+              )}
             </div>
 
             <div>

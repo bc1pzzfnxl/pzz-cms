@@ -90,6 +90,21 @@ export function booleanIssue(value: unknown, path: string): ApiIssue | null {
   return { path, message: `${path} must be a boolean.` };
 }
 
+/** A series id: a string, or null to leave the series. */
+export function seriesIdIssue(value: unknown): ApiIssue | null {
+  if (value === undefined || value === null || typeof value === "string") return null;
+  return { path: "seriesId", message: "seriesId must be a string or null." };
+}
+
+/** A 1-based series position: a positive integer, or null. */
+export function seriesOrderIssue(value: unknown): ApiIssue | null {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 1) {
+    return { path: "seriesOrder", message: "seriesOrder must be a positive integer." };
+  }
+  return null;
+}
+
 /**
  * A root-relative page path for the redirects table: starts with `/`, no host,
  * query or hash. The trailing slash is optional; the content module adds it.

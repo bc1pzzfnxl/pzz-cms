@@ -34,6 +34,7 @@ const coverSrcSet =
   article?.ogImageKey && cover?.width ? mediaSrcSet(article.ogImageKey, cover.width) : null;
 
 const category = article?.categoryId ? await content.getCategoryById(article.categoryId) : null;
+const seriesNav = article ? await content.getSeriesNavigation(article.id) : null;
 
 const articleMeta = article ? resolveArticleMeta(article, Astro.locals.site.url) : null;
 const title = articleMeta?.title ?? document?.title ?? "Page introuvable";
@@ -140,6 +141,7 @@ if (document && jsonData) {
             article={article}
             cover={cover}
             category={category}
+            seriesNav={seriesNav}
             content={content}
         />
     ) : (

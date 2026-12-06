@@ -1,0 +1,20 @@
+---
+import { env } from "cloudflare:workers";
+import SeriesManager from "../../../components/admin/SeriesManager";
+import { createContent } from "@pzz-cms/core";
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+
+const content = createContent(env.DB);
+const series = await content.listSeries();
+---
+
+<AdminLayout title="Series">
+    <div class="mb-7">
+        <h1 class="text-[24px] font-semibold tracking-tight">Series</h1>
+        <p class="mt-1 text-sm text-muted-foreground">
+            Ordered reading paths, published at <code>/serie/&lt;slug&gt;/</code>.
+        </p>
+    </div>
+
+    <SeriesManager client:load initial={series} />
+</AdminLayout>

@@ -37,6 +37,8 @@ interface ArticleRow {
   updated_at: string | null;
   og_image_key: string | null;
   category_slug: string | null;
+  series_slug: string | null;
+  series_order: number | null;
   cover_alt: string | null;
   meta_title: string | null;
   meta_description: string | null;
@@ -58,6 +60,12 @@ interface CategoryRow {
   position: number;
 }
 
+interface SeriesRow {
+  slug: string;
+  name: string;
+  description: string | null;
+}
+
 function query<T>(sql: string): T[] {
   return d1Query<T>(sql, config);
 }
@@ -66,15 +74,21 @@ const articles = query<ArticleRow>(
   `SELECT a.id, a.slug, a.title, a.description, a.body_mdx, a.status, a.lang,
           a.published_at, a.updated_at, a.og_image_key,
           a.meta_title, a.meta_description, a.canonical_url, a.noindex,
-          c.slug AS category_slug, m.alt AS cover_alt
+          a.series_order,
+          c.slug AS category_slug, s.slug AS series_slug, m.alt AS cover_alt
    FROM articles a
    LEFT JOIN categories c ON c.id = a.category_id
+   LEFT JOIN series s ON s.id = a.series_id
    LEFT JOIN media m ON m.r2_key = a.og_image_key
    ORDER BY a.slug`,
 ).filter((article) => all || article.status === "published");
 
 const categories = query<CategoryRow>(
   "SELECT slug, name, description, position FROM categories ORDER BY position ASC, name ASC",
+);
+
+const series = query<SeriesRow>(
+  "SELECT slug, name, description FROM series ORDER BY name COLLATE NOCASE ASC",
 );
 
 const selectedMedia = new Set<string>();
@@ -103,6 +117,8 @@ for (const article of articles) {
     imageKey: article.og_image_key,
     imageAlt: article.cover_alt,
     category: article.category_slug,
+    series: article.series_slug,
+    seriesOrder: article.series_order,
     metaTitle: article.meta_title,
     metaDescription: article.meta_description,
     canonicalUrl: article.canonical_url,
@@ -117,6 +133,7 @@ await writeFile(
   `${JSON.stringify(categories, null, 2)}\n`,
   "utf8",
 );
+await writeFile(join(outDir, "series.json"), `${JSON.stringify(series, null, 2)}\n`, "utf8");
 await writeFile(join(outDir, "media.json"), `${JSON.stringify(media, null, 2)}\n`, "utf8");
 await writeFile(
   join(outDir, "manifest.json"),

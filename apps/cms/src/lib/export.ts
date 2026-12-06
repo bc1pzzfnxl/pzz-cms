@@ -1,4 +1,12 @@
-import type { Article, Category, Content, Document, Media, Redirect } from "@pzz-cms/core";
+import type {
+  Article,
+  Category,
+  Content,
+  Document,
+  Media,
+  Redirect,
+  SeriesSummary,
+} from "@pzz-cms/core";
 
 /**
  * A portable snapshot of the content database. Media binaries are not included
@@ -11,15 +19,17 @@ export interface ExportBundle {
   articles: Article[];
   documents: Document[];
   categories: Category[];
+  series: SeriesSummary[];
   media: Media[];
   redirects: Redirect[];
 }
 
 export async function buildExport(content: Content): Promise<ExportBundle> {
-  const [articles, documents, categories, media, redirects] = await Promise.all([
+  const [articles, documents, categories, series, media, redirects] = await Promise.all([
     content.listArticles(),
     content.listFullDocuments(),
     content.listCategories(),
+    content.listSeries(),
     content.listMedia(),
     content.listRedirects(),
   ]);
@@ -30,6 +40,7 @@ export async function buildExport(content: Content): Promise<ExportBundle> {
     articles,
     documents,
     categories,
+    series,
     media,
     redirects,
   };
@@ -45,7 +56,11 @@ function yaml(value: string): string {
  * be fed back to the importer: `title`, `description`, `date`, `dateModified`,
  * `author`, `image`, `imageAlt`.
  */
-export function articleToMarkdown(article: Article, media: Media | undefined): string {
+export function articleToMarkdown(
+  article: Article,
+  media: Media | undefined,
+  seriesSlug?: string | null,
+): string {
   const lines = ["---", `title: ${yaml(article.title)}`];
   if (article.description) lines.push(`description: ${yaml(article.description)}`);
   if (article.publishedAt) lines.push(`date: ${yaml(article.publishedAt)}`);
@@ -55,6 +70,8 @@ export function articleToMarkdown(article: Article, media: Media | undefined): s
     lines.push(`image: ${yaml(`/media/${article.ogImageKey}/`)}`);
     if (media?.alt) lines.push(`imageAlt: ${yaml(media.alt)}`);
   }
+  if (seriesSlug) lines.push(`series: ${yaml(seriesSlug)}`);
+  if (seriesSlug && article.seriesOrder) lines.push(`seriesOrder: ${article.seriesOrder}`);
   lines.push("---", "", article.bodyMdx.trim(), "");
   return lines.join("\n");
 }
@@ -70,7 +87,7 @@ function readme(bundle: ExportBundle): string {
     "- `content/<slug>.mdx`: the article source, with frontmatter the importer understands.",
     "- `content/<slug>.json`: the same article as stored (metadata, compiled HTML, revision).",
     "- `documents/<slug>.json`: a JSON document page.",
-    "- `articles.json`, `documents.json`, `categories.json`, `media.json`, `redirects.json`: the database rows.",
+    "- `articles.json`, `documents.json`, `categories.json`, `series.json`, `media.json`, `redirects.json`: the database rows.",
     "",
     "Media binaries are **not** in this archive. `media.json` lists every R2 key, its",
     "dimensions and its alt text. Copy the bucket with:",
@@ -88,11 +105,13 @@ function readme(bundle: ExportBundle): string {
 /** Every text file of the archive, keyed by its path inside the zip. */
 export function bundleToFiles(bundle: ExportBundle): Record<string, string> {
   const mediaByKey = new Map(bundle.media.map((row) => [row.r2Key, row]));
+  const seriesSlugById = new Map(bundle.series.map((row) => [row.id, row.slug]));
   const files: Record<string, string> = {
     "README.md": readme(bundle),
     "articles.json": JSON.stringify(bundle.articles, null, 2),
     "documents.json": JSON.stringify(bundle.documents, null, 2),
     "categories.json": JSON.stringify(bundle.categories, null, 2),
+    "series.json": JSON.stringify(bundle.series, null, 2),
     "media.json": JSON.stringify(bundle.media, null, 2),
     "redirects.json": JSON.stringify(bundle.redirects, null, 2),
   };
@@ -101,6 +120,7 @@ export function bundleToFiles(bundle: ExportBundle): Record<string, string> {
     files[`content/${article.slug}.mdx`] = articleToMarkdown(
       article,
       article.ogImageKey ? mediaByKey.get(article.ogImageKey) : undefined,
+      article.seriesId ? seriesSlugById.get(article.seriesId) : null,
     );
     files[`content/${article.slug}.json`] = JSON.stringify(article, null, 2);
   }

@@ -7,6 +7,8 @@ import {
   canonicalIssue,
   issues,
   requiredText,
+  seriesIdIssue,
+  seriesOrderIssue,
   validationError,
 } from "../../../../lib/api";
 
@@ -18,6 +20,8 @@ interface CreateBody {
   ogImageKey?: string | null;
   coverAlt?: string | null;
   categoryId?: string | null;
+  seriesId?: string | null;
+  seriesOrder?: number | null;
   metaTitle?: string | null;
   metaDescription?: string | null;
   canonicalUrl?: string | null;
@@ -32,6 +36,8 @@ export const POST: APIRoute = async ({ request }) => {
     requiredText(body.title, "title", "The title"),
     canonicalIssue(body.canonicalUrl),
     booleanIssue(body.noindex, "noindex"),
+    seriesIdIssue(body.seriesId),
+    seriesOrderIssue(body.seriesOrder),
   );
   if (problems.length > 0) return validationError(problems);
 
@@ -42,6 +48,8 @@ export const POST: APIRoute = async ({ request }) => {
     bodyHtml: body.bodyHtml,
     ogImageKey: body.ogImageKey,
     categoryId: body.categoryId,
+    seriesId: body.seriesId,
+    seriesOrder: body.seriesOrder,
     metaTitle: body.metaTitle,
     metaDescription: body.metaDescription,
     canonicalUrl: body.canonicalUrl,

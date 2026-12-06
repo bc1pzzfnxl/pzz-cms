@@ -16,6 +16,8 @@ export interface MirrorArticle {
   imageKey: string | null;
   imageAlt: string | null;
   category: string | null;
+  series: string | null;
+  seriesOrder: number | null;
   metaTitle: string | null;
   metaDescription: string | null;
   canonicalUrl: string | null;
@@ -32,6 +34,8 @@ const RESERVED_SLUGS = new Set([
   "categories",
   "media",
   "preview",
+  "serie",
+  "series",
   "rss.xml",
   "feed.json",
   "robots.txt",
@@ -77,6 +81,8 @@ export function renderArticleMirror(article: MirrorArticle): string {
   if (article.imageKey) lines.push(`image: ${yaml(mediaPublicPath(article.imageKey))}`);
   if (article.imageAlt) lines.push(`imageAlt: ${yaml(article.imageAlt)}`);
   if (article.category) lines.push(`category: ${yaml(article.category)}`);
+  if (article.series) lines.push(`series: ${yaml(article.series)}`);
+  if (article.seriesOrder) lines.push(`seriesOrder: ${article.seriesOrder}`);
   if (article.metaTitle) lines.push(`metaTitle: ${yaml(article.metaTitle)}`);
   if (article.metaDescription) lines.push(`metaDescription: ${yaml(article.metaDescription)}`);
   if (article.canonicalUrl) lines.push(`canonical: ${yaml(article.canonicalUrl)}`);
@@ -138,6 +144,16 @@ function asId(value: unknown): string | null {
   return value.trim();
 }
 
+/** A 1-based series position, or null when the file does not set one. */
+function asOrder(value: unknown): number | null {
+  if (value === undefined || value === null || value === "") return null;
+  const order = typeof value === "string" ? Number(value) : value;
+  if (typeof order !== "number" || !Number.isInteger(order) || order < 1) {
+    throw new Error("seriesOrder must be a positive integer.");
+  }
+  return order;
+}
+
 /** Parse a mirrored `.mdx` file back into the fields needed to restore it. */
 export function parseArticleMirror(raw: string, fallbackSlug?: string): MirrorArticle {
   const { data, content } = parseFrontmatter(raw);
@@ -161,6 +177,8 @@ export function parseArticleMirror(raw: string, fallbackSlug?: string): MirrorAr
     imageKey: mediaKeyFromImageUrl(asString(data.image) ?? undefined),
     imageAlt: asString(data.imageAlt),
     category: asString(data.category),
+    series: asString(data.series),
+    seriesOrder: asOrder(data.seriesOrder),
     metaTitle: asString(data.metaTitle),
     metaDescription: asString(data.metaDescription),
     canonicalUrl: asString(data.canonical),

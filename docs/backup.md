@@ -21,6 +21,7 @@ every status (`--all`); a public repository must stay published-only.
 
 - `content/articles/<slug>.mdx`: frontmatter + MDX body.
 - `content/categories.json`: category names, slugs, positions.
+- `content/series.json`: series names, slugs, descriptions.
 - `content/media.json`: media key, dimensions, alt text.
 - `content/manifest.json`: generation time, mode, counts.
 
@@ -73,8 +74,8 @@ The admin exports its own data, independently of Git and R2:
 - `/admin/api/export/` → JSON (the database rows, Markdown included).
 - `/admin/api/export/?format=zip` → a zip with `content/<slug>.mdx`,
   `content/<slug>.json`, `documents/<slug>.json`, `articles.json`,
-  `documents.json`, `categories.json`, `media.json`, `redirects.json` and a
-  `README.md`.
+  `documents.json`, `categories.json`, `series.json`, `media.json`,
+  `redirects.json` and a `README.md`.
 
 The Overview page has an **Export** button for the zip. From a terminal, with
 the admin running (`bun run dev:cms` for local content, `bun run admin:prod`

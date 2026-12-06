@@ -18,6 +18,7 @@ const MIGRATIONS = [
   "../../migrations/0010_remove_scheduled_publishing.sql",
   "../../migrations/0011_seo_fields.sql",
   "../../migrations/0012_redirect_hits.sql",
+  "../../migrations/0013_series.sql",
 ].map((path) => readFileSync(new URL(path, import.meta.url), "utf8"));
 
 function applyMigration(sqlite: Sqlite, sql: string) {

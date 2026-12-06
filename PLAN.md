@@ -502,14 +502,14 @@ localhost-only admin and an MDX-first Worker CMS: memberships, newsletters,
 comments, ActivityPub, apps and multi-author roles are rejected there, with the
 reason for each family.
 
-| Lot | Content                                                                                                                                                                  | Status  |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- |
-| 0   | Research note, ADR 0009 (later removed) and 0010 (preview tokens), plan update                                                                                           | DONE    |
-| 1   | A4 autosave + recovery + leave guard + multi-tab, A3 revisions, A2 preview tokens, A11 export, A7 attention filters, B10 focus mode                                      | DONE    |
-| 2   | A8 bulk actions + duplicate, A10 IndexNow + webhooks; A1 scheduled publishing was removed on 2026-12-01 (ADR 0012)                                                       | DONE    |
-| 3   | A5a SEO overrides, A9 `.md`/`llms-full.txt`/JSON Feed, A6 redirects console, B6 content linter, B15 link checker: done; Umami: rejected in favour of an in-house tracker | DONE    |
-| 4   | B14 series, A12 media usage/replace, B2 snippets, B3 slash insertion                                                                                                     | PLANNED |
-| 5   | B1 command palette — done in PR #8; B4 announcement bar, B5 heatmap, B9 archive/home, B11 onboarding, B16 site polish, B7 OG images if the spike passes                  | PLANNED |
+| Lot | Content                                                                                                                                                                  | Status      |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------- |
+| 0   | Research note, ADR 0009 (later removed) and 0010 (preview tokens), plan update                                                                                           | DONE        |
+| 1   | A4 autosave + recovery + leave guard + multi-tab, A3 revisions, A2 preview tokens, A11 export, A7 attention filters, B10 focus mode                                      | DONE        |
+| 2   | A8 bulk actions + duplicate, A10 IndexNow + webhooks; A1 scheduled publishing was removed on 2026-12-01 (ADR 0012)                                                       | DONE        |
+| 3   | A5a SEO overrides, A9 `.md`/`llms-full.txt`/JSON Feed, A6 redirects console, B6 content linter, B15 link checker: done; Umami: rejected in favour of an in-house tracker | DONE        |
+| 4   | B14 series, A12 media usage/replace, B2 snippets, B3 slash insertion                                                                                                     | IN PROGRESS |
+| 5   | B1 command palette — done in PR #8; B4 announcement bar, B5 heatmap, B9 archive/home, B11 onboarding, B16 site polish, B7 OG images if the spike passes                  | PLANNED     |
 
 Every lot ends with `bun run check`, the Playwright suite, one squash-merged PR
 on `pzz-cms`, and a deployment sync once validated.
@@ -635,3 +635,32 @@ product feature lots in P10 above.
   conventions.
 - Verification: `bun run check` (198 unit tests), `bun run e2e:cms` (63 tests),
   `bun run build:cms`, and both GitHub Actions jobs.
+
+## 10. Lot 4 — series, media, snippets — IN PROGRESS
+
+Lot 4 ships in three pull requests, in this order: series, media library, then
+snippets + insertion (the insertion menu is the delivery surface for snippets).
+The series work is complete.
+
+### 4a — B14 editorial series — DONE
+
+- Schema: `series` table; `articles.series_id` and `articles.series_order`
+  (explicit 1-based order, null sorts last). Migration `0013_series.sql`.
+- Content module: series CRUD, `listPublishedBySeries`, `getSeriesNavigation`
+  (position, previous, next), `reorderSeries`; creating or moving an article
+  without an explicit position appends it; deleting a series keeps the articles.
+- Admin: `/admin/series/` with inline rename, description, ordered article list
+  and accessible `↑`/`↓` reorder; a Series card in the article editor (select +
+  position); API `/admin/api/series/`, `PUT`/`DELETE` and `/order/`.
+- Public: `/serie/<slug>/` with numbered entries and JSON-LD; the article page
+  shows its position and previous/next links; the sitemap lists non-empty
+  series; a slug rename adds a `/serie/…/` 301.
+- Mirror and export: `series.json`, and `series` / `seriesOrder` in the
+  frontmatter; `content:import` resolves a series by slug and refuses an unknown
+  one.
+- Tests: unit (`tests/unit/series.test.ts`), CMS e2e (`tests/cms/series.spec.ts`),
+  site e2e (`tests/site/series.spec.ts`), axe and 320 px coverage.
+
+### 4b — A12 media library — PLANNED
+
+### 4c — B2 snippets and B3 insertion — PLANNED
