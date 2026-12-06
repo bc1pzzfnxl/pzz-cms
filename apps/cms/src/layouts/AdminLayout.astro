@@ -7,6 +7,7 @@ import AdminToaster from "../components/admin/AdminToaster";
 import ConfirmHost from "../components/admin/ConfirmHost";
 import MobileNav from "../components/admin/MobileNav";
 import ThemeToggle from "../components/admin/ThemeToggle";
+import { isRemoteRequest } from "../lib/environment";
 
 interface Props {
   title: string;
@@ -18,6 +19,9 @@ const { title } = Astro.props;
 const content = createContent(env.DB);
 const [stats, site] = await Promise.all([content.getStats(), content.getSite()]);
 const siteUrl = site.url;
+// `admin:prod` serves the admin through Wrangler's remote proxy; warn loudly
+// and let the e2e global setup refuse to run there.
+const remote = isRemoteRequest(Astro.url);
 
 const path = Astro.url.pathname;
 const sections: [prefix: string, key: string][] = [
@@ -297,6 +301,15 @@ const mobileGroups = groups.map((group) => ({
             </header>
 
             <main id="admin-main" class="mx-auto max-w-6xl px-4 py-7 sm:px-6 lg:py-9">
+                {remote && (
+                    <p
+                        role="status"
+                        class="mb-6 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-[13px] font-medium text-destructive"
+                    >
+                        Production content. This admin runs with <code>admin:prod</code>; the CMS
+                        test suite refuses to run here.
+                    </p>
+                )}
                 <slot />
             </main>
         </div>

@@ -693,3 +693,17 @@ snippets + insertion (the insertion menu is the delivery surface for snippets).
 - Tests: unit (`snippets.test.ts`, media references), CMS e2e
   (`snippets.spec.ts`: CRUD, Insert menu, `/` trigger, published page), axe and
   320 px coverage.
+
+## 11. Incident — CMS e2e against production (2026-12-05)
+
+The CMS Playwright suite ran twice against the production D1 through
+`admin:prod`, creating 26 test articles, 2 test documents, redirects and
+webhooks, and renaming a category; the public site listed them on 2026-12-06.
+The site was cleaned immediately and the database restored from the D1 Time
+Travel bookmark of `2026-12-05T22:57:00Z`, before the run. No real article,
+document or media was modified.
+
+Guard: `/admin/api/environment/` reports whether the admin runs remote,
+`tests/cms/global-setup.ts` refuses a remote target, and the admin shows a
+production banner. The destructive suite only runs through `bun run e2e:cms`,
+which owns the local D1/R2 stack.

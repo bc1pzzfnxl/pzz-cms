@@ -29,7 +29,9 @@ bun run e2e:cms   # CMS e2e from a clean local D1/R2
 
 A change is done only when its checks pass (typecheck, lint, tests). For a
 change that touches `apps/cms`, run `bun run e2e:cms` as well; it refuses to
-start while `bun run dev` is running.
+start while `bun run dev` is running. The CMS suite is destructive by design:
+it creates, renames and deletes content. Its global setup refuses to run
+against a remote admin (`admin:prod`); never point it at production.
 
 ## Template vs deployment
 
