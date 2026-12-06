@@ -99,7 +99,7 @@ const drafts = articles.length - published;
         {
             articles.length > 0 ? (
                 <div class="overflow-x-auto">
-                    <table class="data-table min-w-[720px]" data-articles-table>
+                    <table class="data-table w-full" data-articles-table>
                     <thead>
                         <tr>
                             <th class="w-8">
@@ -111,11 +111,11 @@ const drafts = articles.length - published;
                                 />
                             </th>
                             <th>Title</th>
-                            <th>Category</th>
-                            <th>Status</th>
-                            <th>Length</th>
-                            <th>Updated</th>
-                            <th class="w-[150px]" />
+                            <th class="hidden md:table-cell">Category</th>
+                            <th class="w-[104px]">Status</th>
+                            <th class="hidden lg:table-cell">Length</th>
+                            <th class="hidden lg:table-cell">Updated</th>
+                            <th class="w-[150px] mobile-hide md:table-cell" />
                         </tr>
                     </thead>
                     <tbody>
@@ -162,7 +162,7 @@ const drafts = articles.length - published;
                                         )}
                                     </div>
                                 </td>
-                                <td>
+                                <td class="hidden md:table-cell">
                                     {article.categoryId && categoryNames.has(article.categoryId) ? (
                                         <span class="badge badge-cat">{categoryNames.get(article.categoryId)}</span>
                                     ) : (
@@ -172,11 +172,11 @@ const drafts = articles.length - published;
                                 <td>
                                     <StatusBadge status={article.status}>{article.status}</StatusBadge>
                                 </td>
-                                <td class="text-muted-foreground" title={`${article.words} words`}>
+                                <td class="hidden text-muted-foreground lg:table-cell" title={`${article.words} words`}>
                                     {readingMinutes(article.words)} min
                                 </td>
-                                <td class="text-muted-foreground">{formatDate(article.updatedAt)}</td>
-                                <td class="text-right">
+                                <td class="hidden text-muted-foreground lg:table-cell">{formatDate(article.updatedAt)}</td>
+                                <td class="text-right mobile-hide md:table-cell">
                                     <a href={`/admin/${article.id}`} class="btn btn-ghost btn-sm">
                                         Edit
                                     </a>

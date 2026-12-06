@@ -1,4 +1,6 @@
 import { confirm } from "@ui-sdk/react/alert-dialog";
+import { Field, FieldLabel } from "@ui-sdk/react/field";
+import { Input } from "@ui-sdk/react/input";
 import { OverlayHost } from "@ui-sdk/react/overlays";
 import { useState } from "react";
 import { toApiError } from "../../lib/client";
@@ -14,8 +16,6 @@ type Category = {
 interface Props {
   initial: Category[];
 }
-
-const inputClass = "input";
 
 const toast = (message: string, kind: "success" | "danger" = "success") =>
   (window as Window & { toast?: (message: string, kind?: string) => void }).toast?.(message, kind);
@@ -116,34 +116,28 @@ export default function CategoryManager({ initial }: Props) {
       >
         <div className="text-[15px] font-medium">New category</div>
         <div className="mt-3 grid gap-3 md:grid-cols-2">
-          <div>
-            <label className="field-label" htmlFor="category-name">
-              Name
-            </label>
-            <input
-              id="category-name"
+          <Field name="name">
+            <FieldLabel className="field-label">Name</FieldLabel>
+            <Input
               data-testid="category-name"
-              className={inputClass}
+              className="input"
               value={name}
               placeholder="Theology"
               aria-invalid={nameIssue ? true : undefined}
               onChange={(event) => setName(event.target.value)}
             />
             {nameIssue && <p className="mt-1 text-xs text-destructive">{nameIssue}</p>}
-          </div>
-          <div>
-            <label className="field-label" htmlFor="category-description">
-              Description (optional)
-            </label>
-            <input
-              id="category-description"
+          </Field>
+          <Field name="description">
+            <FieldLabel className="field-label">Description (optional)</FieldLabel>
+            <Input
               aria-label="New category description"
-              className={inputClass}
+              className="input"
               value={description}
               placeholder="Shown on the category page"
               onChange={(event) => setDescription(event.target.value)}
             />
-          </div>
+          </Field>
         </div>
         <button
           type="submit"

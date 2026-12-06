@@ -1,4 +1,7 @@
 import { JsonDocumentView } from "@pzz-cms/core";
+import { Field, FieldLabel } from "@ui-sdk/react/field";
+import { Input } from "@ui-sdk/react/input";
+import { Textarea } from "@ui-sdk/react/textarea";
 import { useState } from "react";
 import { ApiError, toApiError } from "../../lib/client";
 
@@ -18,8 +21,6 @@ interface InitialDocument {
 interface Props {
   initial: InitialDocument;
 }
-
-const input = "input mt-1";
 
 export default function DocumentEditor({ initial }: Props) {
   const [title, setTitle] = useState(initial.title);
@@ -106,49 +107,40 @@ export default function DocumentEditor({ initial }: Props) {
       }}
     >
       <div className="grid gap-4 md:grid-cols-2">
-        <div>
-          <label className="field-label" htmlFor="title">
-            Title
-          </label>
-          <input
-            id="title"
+        <Field name="title">
+          <FieldLabel className="field-label">Title</FieldLabel>
+          <Input
             data-testid="document-title"
-            className={input}
+            className="input mt-1"
             value={title}
             onChange={(event) => setTitle(event.target.value)}
           />
-        </div>
-        <div>
-          <label className="field-label" htmlFor="slug">
-            Slug
-          </label>
-          <input
-            id="slug"
+        </Field>
+        <Field name="slug">
+          <FieldLabel className="field-label">Slug</FieldLabel>
+          <Input
             data-testid="document-slug"
-            className={input}
+            className="input mt-1"
             value={slug}
             onChange={(event) => setSlug(event.target.value)}
           />
-        </div>
+        </Field>
       </div>
 
-      <div>
-        <label className="field-label" htmlFor="description">
-          Description (SEO)
-        </label>
-        <textarea
-          id="description"
-          className={input}
+      <Field name="description">
+        <FieldLabel className="field-label">Description (SEO)</FieldLabel>
+        <Textarea
+          className="textarea mt-1"
           rows={2}
           value={description}
           onChange={(event) => setDescription(event.target.value)}
         />
-      </div>
+      </Field>
 
       <div className="grid gap-6 md:grid-cols-2">
         <div>
           <span className="field-label">JSON</span>
-          <textarea
+          <Textarea
             data-testid="document-json"
             className="textarea mt-1 h-[28rem] font-mono text-xs"
             value={bodyJson}

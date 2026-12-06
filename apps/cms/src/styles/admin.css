@@ -203,6 +203,11 @@
 .filter-segment {
   @apply h-8 rounded px-2.5 text-[12.5px];
 }
+@media (max-width: 767px) {
+  .mobile-hide {
+    display: none !important;
+  }
+}
 .badge {
   @apply inline-flex items-center gap-1 rounded-full border border-transparent px-2.5 py-[2px] text-xs font-medium whitespace-nowrap;
 }
@@ -264,6 +269,16 @@
 .textarea:focus {
   outline: 2px solid var(--ring);
   outline-offset: -1px;
+}
+input[type="file"] {
+  @apply text-sm text-muted-foreground;
+}
+input[type="file"]::file-selector-button {
+  @apply mr-3 cursor-pointer rounded-md border bg-card px-3 py-1.5 text-sm font-medium text-foreground;
+  transition: background-color 0.12s ease;
+}
+input[type="file"]::file-selector-button:hover {
+  @apply bg-accent;
 }
 .data-table {
   @apply w-full border-collapse text-sm;
