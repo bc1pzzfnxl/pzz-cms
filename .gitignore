@@ -53,3 +53,7 @@ font-shots/
 # Local agent skills and plans (not part of the template)
 .agents/
 .opencode/
+skills-lock.json
+
+# Temporary local checks and screenshots
+.tmp-*

@@ -3,6 +3,7 @@
  * the variable font never load on the public site (which is LCP-sensitive).
  * Imported only by the admin layout.
  */
+@import "@ui-sdk/core/layer.css";
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "./shadcn.css";
@@ -61,6 +62,7 @@
 }
 
 :root {
+  color-scheme: light;
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
@@ -96,6 +98,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);
@@ -121,8 +124,8 @@
   --chart-5: oklch(0.269 0 0);
   --sidebar: oklch(0.205 0 0);
   --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.985 0 0);
+  --sidebar-primary-foreground: oklch(0.205 0 0);
   --sidebar-accent: oklch(0.269 0 0);
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
@@ -149,18 +152,24 @@
 /* Components. */
 .card {
   @apply rounded-xl border bg-card text-card-foreground;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.03);
 }
 .btn {
-  @apply inline-flex h-9 items-center gap-[7px] rounded-md px-3.5 text-sm font-medium whitespace-nowrap;
+  @apply inline-flex h-9 items-center gap-[7px] rounded-lg px-3.5 text-sm font-medium whitespace-nowrap;
   transition:
     background-color 0.12s ease,
-    opacity 0.12s ease;
+    opacity 0.12s ease,
+    border-color 0.12s ease;
+}
+.btn:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }
 .btn-primary {
   @apply bg-primary text-primary-foreground;
 }
 .btn-primary:hover {
-  opacity: 0.9;
+  opacity: 0.88;
 }
 .btn-outline {
   @apply border bg-card text-foreground;
@@ -175,7 +184,7 @@
   @apply bg-accent;
 }
 .btn-sm {
-  @apply h-[30px] px-2.5 text-[13px];
+  @apply h-[30px] px-2.5 text-[12.5px];
 }
 .badge {
   @apply inline-flex items-center gap-1 rounded-full border border-transparent px-2.5 py-[2px] text-xs font-medium whitespace-nowrap;
@@ -243,7 +252,7 @@
   @apply w-full border-collapse text-sm;
 }
 .data-table th {
-  @apply border-b px-4 py-2.5 text-left text-[13px] font-medium whitespace-nowrap text-muted-foreground;
+  @apply border-b bg-muted/30 px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-[0.1em] whitespace-nowrap text-muted-foreground;
 }
 .data-table td {
   @apply border-b px-4 py-3 align-middle;
@@ -258,7 +267,7 @@
   white-space: nowrap;
 }
 .stat-value {
-  @apply text-[30px] font-semibold leading-none tracking-tight;
+  @apply text-[32px] font-semibold leading-none tracking-tight tabular-nums;
 }
 .toast {
   @apply flex items-center gap-2 rounded-md border bg-popover px-3.5 py-2.5 text-sm text-popover-foreground;
