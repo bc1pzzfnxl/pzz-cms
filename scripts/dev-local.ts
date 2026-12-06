@@ -21,6 +21,7 @@ const cmsEnv = existsSync("apps/cms/wrangler.local.jsonc")
   ? { CMS_WRANGLER_CONFIG: "wrangler.local.jsonc" }
   : {};
 const setupOnly = process.argv.includes("--setup-only");
+const e2e = process.env.PZZ_E2E === "1";
 const wranglerBin = fileURLToPath(
   new URL("bin/wrangler.js", import.meta.resolve("wrangler/package.json")),
 );
@@ -170,6 +171,10 @@ const cms = Bun.spawn(
     "8788",
     "--ip",
     "127.0.0.1",
+    // Only `bun run e2e:cms` sets PZZ_E2E; the CMS Playwright global setup
+    // refuses to run without this marker, so the destructive suite cannot
+    // target `admin:prod` or any stack it did not start itself.
+    ...(e2e ? ["--var", "PZZ_E2E:1"] : []),
   ],
   { stdin: "inherit", stdout: "inherit", stderr: "inherit" },
 );

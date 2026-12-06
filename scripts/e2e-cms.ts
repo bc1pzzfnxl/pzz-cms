@@ -45,7 +45,7 @@ const dev = Bun.spawn(["bun", "run", "dev"], {
   stdin: "ignore",
   stdout: logFd,
   stderr: logFd,
-  env: process.env,
+  env: { ...process.env, PZZ_E2E: "1" },
   detached: process.platform !== "win32",
 });
 

@@ -75,8 +75,9 @@ available on your `PATH`; `scripts/dev-cms.ts` drives wrangler with it.
   run `bun run e2e:cms`; the axe and 320 px tests live in `tests/cms`. Admin
   conventions are recorded in `docs/admin-ui.md`.
 - Never run the CMS Playwright suite against `admin:prod`: it writes to the bound
-  database. `tests/cms/global-setup.ts` refuses a remote admin; use
-  `bun run e2e:cms`, which owns a local stack.
+  database. The suite only runs through `bun run e2e:cms`, which injects the
+  `PZZ_E2E` marker and owns a local stack; `tests/cms/global-setup.ts` refuses
+  any other target.
 
 ## Architecture
 
