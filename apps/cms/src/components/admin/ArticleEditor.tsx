@@ -40,6 +40,7 @@ import {
 } from "@pzz-cms/core";
 import { useEffect, useRef, useState } from "react";
 import { ApiError, toApiError } from "../../lib/client";
+import { StatusBadge } from "../spectrumui/status-badge";
 
 type Status = "draft" | "published";
 
@@ -867,9 +868,13 @@ export default function ArticleEditor({ initial, categories, siteUrl }: Props) {
             {articleId ? title || "Untitled" : "New article"}
           </span>
           {status === "published" ? (
-            <span className="badge badge-published ml-1">published</span>
+            <StatusBadge status="published" className="ml-1">
+              published
+            </StatusBadge>
           ) : (
-            <span className="badge badge-draft ml-1">draft</span>
+            <StatusBadge status="draft" className="ml-1">
+              draft
+            </StatusBadge>
           )}
           <span className="ml-2 text-xs text-muted-foreground" data-testid="save-state">
             {conflict
@@ -931,12 +936,17 @@ export default function ArticleEditor({ initial, categories, siteUrl }: Props) {
 
       <div
         className={
-          focusMode ? "grid grid-cols-1 items-start gap-4" : "grid grid-cols-3 items-start gap-4"
+          focusMode
+            ? "grid grid-cols-1 items-start gap-4"
+            : "grid grid-cols-1 items-start gap-4 xl:grid-cols-3"
         }
       >
-        <div className={focusMode ? "col-span-1 space-y-4" : "col-span-2 space-y-4"}>
+        <div className={focusMode ? "col-span-1 space-y-4" : "space-y-4 xl:col-span-2"}>
           {recovery && (
-            <div className="card border-amber-500/40 p-4 text-sm" data-testid="recovery">
+            <div
+              className="card border-foreground/15 bg-muted/40 p-4 text-sm"
+              data-testid="recovery"
+            >
               <p className="font-medium">
                 Unsaved changes from {formatEditorDate(recovery.savedAt)} are still here.
               </p>
@@ -956,7 +966,7 @@ export default function ArticleEditor({ initial, categories, siteUrl }: Props) {
 
           <div className="card space-y-5 p-6">
             <div>
-              <label className="block text-sm font-medium" htmlFor="title">
+              <label className="field-label" htmlFor="title">
                 Title
               </label>
               <input
@@ -969,7 +979,7 @@ export default function ArticleEditor({ initial, categories, siteUrl }: Props) {
             </div>
 
             <div>
-              <label className="block text-sm font-medium" htmlFor="slug">
+              <label className="field-label" htmlFor="slug">
                 Slug
               </label>
               <input
@@ -987,14 +997,14 @@ export default function ArticleEditor({ initial, categories, siteUrl }: Props) {
                   : " — generated from the title when empty."}
               </p>
               {slugWillChange && initial ? (
-                <p className="mt-1 text-xs text-amber-600" data-testid="slug-redirect-note">
+                <p className="mt-1 text-xs text-muted-foreground" data-testid="slug-redirect-note">
                   Saving adds a permanent 301 from /{initial.slug}/ to the new path.
                 </p>
               ) : null}
             </div>
 
             <div>
-              <label className="block text-sm font-medium" htmlFor="description">
+              <label className="field-label" htmlFor="description">
                 Description (SEO)
               </label>
               <textarea
@@ -1008,7 +1018,7 @@ export default function ArticleEditor({ initial, categories, siteUrl }: Props) {
             </div>
 
             <div>
-              <label className="block text-sm font-medium" htmlFor="category">
+              <label className="field-label" htmlFor="category">
                 Category
               </label>
               <select
@@ -1028,7 +1038,7 @@ export default function ArticleEditor({ initial, categories, siteUrl }: Props) {
             </div>
 
             <div>
-              <span className="block text-sm font-medium">Cover image</span>
+              <span className="field-label">Cover image</span>
               {coverUrl && (
                 <img src={coverUrl} alt="" className="mt-2 h-32 rounded-md border object-cover" />
               )}
@@ -1073,7 +1083,7 @@ export default function ArticleEditor({ initial, categories, siteUrl }: Props) {
             </div>
 
             <div>
-              <label className="block text-sm font-medium" htmlFor="meta-title">
+              <label className="field-label" htmlFor="meta-title">
                 Meta title
               </label>
               <input
@@ -1091,7 +1101,7 @@ export default function ArticleEditor({ initial, categories, siteUrl }: Props) {
                 <span
                   className={
                     metaTitle.length > 60
-                      ? "shrink-0 text-amber-600"
+                      ? "shrink-0 text-destructive"
                       : "shrink-0 text-muted-foreground"
                   }
                 >
@@ -1101,7 +1111,7 @@ export default function ArticleEditor({ initial, categories, siteUrl }: Props) {
             </div>
 
             <div>
-              <label className="block text-sm font-medium" htmlFor="meta-description">
+              <label className="field-label" htmlFor="meta-description">
                 Meta description
               </label>
               <textarea
@@ -1122,7 +1132,7 @@ export default function ArticleEditor({ initial, categories, siteUrl }: Props) {
                 <span
                   className={
                     metaDescription.length > 160
-                      ? "shrink-0 text-amber-600"
+                      ? "shrink-0 text-destructive"
                       : "shrink-0 text-muted-foreground"
                   }
                 >
@@ -1132,7 +1142,7 @@ export default function ArticleEditor({ initial, categories, siteUrl }: Props) {
             </div>
 
             <div>
-              <label className="block text-sm font-medium" htmlFor="canonical-url">
+              <label className="field-label" htmlFor="canonical-url">
                 Canonical URL
               </label>
               <input
@@ -1213,7 +1223,7 @@ export default function ArticleEditor({ initial, categories, siteUrl }: Props) {
 
           <div className="card p-4">
             <div className="flex items-center justify-between gap-3">
-              <span className="block text-sm font-medium">Body (MDX)</span>
+              <span className="field-label">Body (MDX)</span>
               <span className="text-xs text-muted-foreground" data-testid="word-count">
                 {words} words · {minutes} min read
               </span>
@@ -1271,7 +1281,7 @@ export default function ArticleEditor({ initial, categories, siteUrl }: Props) {
           </div>
 
           <div className="card p-4">
-            <span className="block text-sm font-medium">Preview</span>
+            <span className="field-label">Preview</span>
             <div
               data-testid="preview"
               className="mdx-preview mt-1 rounded-md border p-4"
@@ -1375,9 +1385,9 @@ export default function ArticleEditor({ initial, categories, siteUrl }: Props) {
                 <div>
                   <div className="field-label">Status</div>
                   {status === "published" ? (
-                    <span className="badge badge-published">published</span>
+                    <StatusBadge status="published">published</StatusBadge>
                   ) : (
-                    <span className="badge badge-draft">draft</span>
+                    <StatusBadge status="draft">draft</StatusBadge>
                   )}
                 </div>
 
