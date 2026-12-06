@@ -1,6 +1,8 @@
 ---
 import { env } from "cloudflare:workers";
 import { createContent } from "@pzz-cms/core";
+import EmptyState from "../../../components/admin/EmptyState.astro";
+import RedirectForm from "../../../components/admin/RedirectForm";
 import AdminLayout from "../../../layouts/AdminLayout.astro";
 
 const content = createContent(env.DB);
@@ -31,68 +33,43 @@ const totalHits = redirects.reduce((sum, redirect) => sum + redirect.hits, 0);
         </p>
     </div>
 
-    <div class="card mb-4 p-6">
-        <div class="flex flex-wrap items-baseline justify-between gap-2">
-            <div class="text-[15px] font-medium">New redirect</div>
-            <div class="text-[12.5px] text-muted-foreground">
-                {redirects.length} redirect{redirects.length === 1 ? "" : "s"} · {totalHits} hit{totalHits === 1
-                    ? ""
-                    : "s"}
-            </div>
-        </div>
-        <form class="mt-4 space-y-4" data-redirect-form>
-            <div class="grid grid-cols-2 gap-3">
-                <div>
-                    <label class="field-label" for="redirect-from">Old path</label>
-                    <input
-                        id="redirect-from"
-                        name="fromPath"
-                        data-testid="redirect-from"
-                        class="input font-mono"
-                        placeholder="/ancien-slug/"
-                        required
-                    />
-                </div>
-                <div>
-                    <label class="field-label" for="redirect-to">New path</label>
-                    <input
-                        id="redirect-to"
-                        name="toPath"
-                        data-testid="redirect-to"
-                        class="input font-mono"
-                        placeholder="/nouveau-slug/"
-                        required
-                    />
-                </div>
-            </div>
-            <p class="text-[12.5px] text-muted-foreground">
-                Both are root-relative page paths; the trailing slash is added for you. Point the old
-                path at the page that replaced it.
-            </p>
-            <button type="submit" class="btn btn-primary btn-sm">Add redirect</button>
-        </form>
-    </div>
+    <RedirectForm count={redirects.length} totalHits={totalHits} client:load />
 
     {
         redirects.length > 0 ? (
             <div class="card overflow-hidden">
+                <div class="overflow-x-auto">
                 <table class="w-full text-left text-[13.5px]">
                     <thead class="border-b bg-muted/50 text-[12px] uppercase tracking-wide text-muted-foreground">
                         <tr>
-                            <th class="px-4 py-2.5 font-medium">From</th>
-                            <th class="px-4 py-2.5 font-medium">To</th>
-                            <th class="px-4 py-2.5 text-right font-medium">Hits</th>
-                            <th class="px-4 py-2.5 font-medium">Last hit</th>
-                            <th class="px-4 py-2.5"></th>
+                            <th scope="col" class="px-4 py-2.5 font-medium">From</th>
+                            <th scope="col" class="px-4 py-2.5 font-medium">To</th>
+                            <th scope="col" class="hidden px-4 py-2.5 text-right font-medium md:table-cell">
+                                Hits
+                            </th>
+                            <th scope="col" class="hidden px-4 py-2.5 font-medium md:table-cell">
+                                Last hit
+                            </th>
+                            <th scope="col" class="px-4 py-2.5"></th>
                         </tr>
                     </thead>
                     <tbody class="divide-y">
                         {redirects.map((redirect) => (
                             <tr data-redirect-row={redirect.fromPath} data-hits={redirect.hits}>
-                                <td class="px-4 py-2.5 font-mono text-xs">{redirect.fromPath}</td>
-                                <td class="px-4 py-2.5 font-mono text-xs">{redirect.toPath}</td>
-                                <td class="px-4 py-2.5 text-right tabular-nums">{redirect.hits}</td>
-                                <td class="px-4 py-2.5 text-xs text-muted-foreground">
+                                <td class="break-all px-4 py-2.5 font-mono text-xs">
+                                    {redirect.fromPath}
+                                    <div class="mt-1 font-sans text-[11px] text-muted-foreground md:hidden">
+                                        {redirect.hits} hit{redirect.hits === 1 ? "" : "s"} ·{" "}
+                                        {formatDateTime(redirect.lastHitAt)}
+                                    </div>
+                                </td>
+                                <td class="break-all px-4 py-2.5 font-mono text-xs">
+                                    {redirect.toPath}
+                                </td>
+                                <td class="hidden px-4 py-2.5 text-right tabular-nums md:table-cell">
+                                    {redirect.hits}
+                                </td>
+                                <td class="hidden px-4 py-2.5 text-xs text-muted-foreground md:table-cell">
                                     {formatDateTime(redirect.lastHitAt)}
                                 </td>
                                 <td class="px-4 py-2.5 text-right">
@@ -108,46 +85,36 @@ const totalHits = redirects.reduce((sum, redirect) => sum + redirect.hits, 0);
                         ))}
                     </tbody>
                 </table>
+                </div>
             </div>
         ) : (
-            <p class="text-sm text-muted-foreground">
-                No redirect yet. A published article gets one automatically when its slug changes.
-            </p>
+            <EmptyState
+                title="No redirect yet"
+                description="A published article gets one automatically when its slug changes. Add category or moved-URL redirects above."
+            />
         )
     }
 
     <script>
+        import { confirmAction } from "../../../lib/confirm";
+
         const toast = (message: string) =>
             (window as Window & { toast?: (message: string) => void }).toast?.(message);
-
-        const form = document.querySelector("[data-redirect-form]") as HTMLFormElement | null;
-        form?.addEventListener("submit", async (event) => {
-            event.preventDefault();
-            const data = new FormData(form);
-            const res = await fetch("/admin/api/redirects/", {
-                method: "POST",
-                headers: { "content-type": "application/json" },
-                body: JSON.stringify({
-                    fromPath: data.get("fromPath"),
-                    toPath: data.get("toPath"),
-                }),
-            });
-            if (!res.ok) {
-                const body = (await res.json().catch(() => null)) as {
-                    error?: { message?: string };
-                } | null;
-                toast(body?.error?.message ?? "Could not save the redirect.");
-                return;
-            }
-            window.location.reload();
-        });
 
         for (const button of document.querySelectorAll<HTMLButtonElement>("[data-redirect-delete]")) {
             button.addEventListener("click", async () => {
                 const fromPath = button.dataset.redirectDelete;
                 if (!fromPath) return;
-                if (!window.confirm(`Delete the redirect from ${fromPath}?`)) return;
 
+                const yes = await confirmAction({
+                    title: `Delete the redirect from ${fromPath}?`,
+                    description: "The old path stops redirecting immediately.",
+                    confirmLabel: "Delete redirect",
+                });
+                if (!yes) return;
+
+                button.disabled = true;
+                button.textContent = "Deleting…";
                 const res = await fetch(`/admin/api/redirects/?from=${encodeURIComponent(fromPath)}`, {
                     method: "DELETE",
                 });
@@ -156,6 +123,8 @@ const totalHits = redirects.reduce((sum, redirect) => sum + redirect.hits, 0);
                         error?: { message?: string };
                     } | null;
                     toast(body?.error?.message ?? "Could not delete the redirect.");
+                    button.disabled = false;
+                    button.textContent = "Delete";
                     return;
                 }
                 window.location.reload();

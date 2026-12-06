@@ -38,8 +38,13 @@ import {
   renderMdxToHtml,
   slugify,
 } from "@pzz-cms/core";
+import { Field, FieldLabel } from "@ui-sdk/react/field";
+import { Input } from "@ui-sdk/react/input";
+import { Textarea } from "@ui-sdk/react/textarea";
 import { useEffect, useRef, useState } from "react";
 import { ApiError, toApiError } from "../../lib/client";
+import { confirmAction } from "../../lib/confirm";
+import { StatusBadge } from "../spectrumui/status-badge";
 
 type Status = "draft" | "published";
 
@@ -91,8 +96,6 @@ interface RecoveryDraft {
   canonicalUrl: string;
   noindex: boolean;
 }
-
-const inputClass = "input mt-1";
 
 const formatEditorDate = (value: string | null) => {
   if (!value) return "—";
@@ -715,6 +718,14 @@ export default function ArticleEditor({ initial, categories, siteUrl }: Props) {
 
   async function openPreview(rotate = false) {
     if (!articleId) return;
+    if (rotate) {
+      const yes = await confirmAction({
+        title: "Generate a new preview link?",
+        description: "The previous link stops working immediately.",
+        confirmLabel: "New preview link",
+      });
+      if (!yes) return;
+    }
     setBusy(true);
     setMessage(null);
     try {
@@ -773,11 +784,12 @@ export default function ArticleEditor({ initial, categories, siteUrl }: Props) {
 
   async function restoreRevision(revision: ArticleRevisionSummary) {
     if (!articleId) return;
-    if (
-      !window.confirm(`Restore version ${revision.rev}? The current text is kept in the history.`)
-    ) {
-      return;
-    }
+    const yes = await confirmAction({
+      title: `Restore version ${revision.rev}?`,
+      description: "The current text is kept in the history.",
+      confirmLabel: "Restore version",
+    });
+    if (!yes) return;
     setHistoryBusy(true);
     try {
       const res = await fetch(
@@ -849,7 +861,7 @@ export default function ArticleEditor({ initial, categories, siteUrl }: Props) {
       }}
     >
       <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
           <a href="/admin/articles/" className="hover:underline">
             Articles
           </a>
@@ -863,15 +875,23 @@ export default function ArticleEditor({ initial, categories, siteUrl }: Props) {
           >
             <path d="m9 18 6-6-6-6" />
           </svg>
-          <span className="max-w-[420px] truncate font-medium text-foreground">
+          <span className="max-w-full truncate font-medium text-foreground sm:max-w-[420px]">
             {articleId ? title || "Untitled" : "New article"}
           </span>
           {status === "published" ? (
-            <span className="badge badge-published ml-1">published</span>
+            <StatusBadge status="published" className="ml-1">
+              published
+            </StatusBadge>
           ) : (
-            <span className="badge badge-draft ml-1">draft</span>
+            <StatusBadge status="draft" className="ml-1">
+              draft
+            </StatusBadge>
           )}
-          <span className="ml-2 text-xs text-muted-foreground" data-testid="save-state">
+          <span
+            className="ml-2 text-xs text-muted-foreground"
+            data-testid="save-state"
+            aria-live="polite"
+          >
             {conflict
               ? "Conflict"
               : saving
@@ -886,7 +906,7 @@ export default function ArticleEditor({ initial, categories, siteUrl }: Props) {
                     : ""}
           </span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <a href="/admin/articles/" className="btn btn-ghost">
             Cancel
           </a>
@@ -901,9 +921,10 @@ export default function ArticleEditor({ initial, categories, siteUrl }: Props) {
             type="submit"
             data-testid="save"
             disabled={busy || saving}
+            aria-busy={saving}
             className="btn btn-outline"
           >
-            Save
+            {saving ? "Saving…" : "Save"}
           </button>
           {status === "published" ? (
             <button
@@ -931,12 +952,17 @@ export default function ArticleEditor({ initial, categories, siteUrl }: Props) {
 
       <div
         className={
-          focusMode ? "grid grid-cols-1 items-start gap-4" : "grid grid-cols-3 items-start gap-4"
+          focusMode
+            ? "grid grid-cols-1 items-start gap-4"
+            : "grid grid-cols-1 items-start gap-4 xl:grid-cols-3"
         }
       >
-        <div className={focusMode ? "col-span-1 space-y-4" : "col-span-2 space-y-4"}>
+        <div className={focusMode ? "col-span-1 space-y-4" : "space-y-4 xl:col-span-2"}>
           {recovery && (
-            <div className="card border-amber-500/40 p-4 text-sm" data-testid="recovery">
+            <div
+              className="card border-foreground/15 bg-muted/40 p-4 text-sm"
+              data-testid="recovery"
+            >
               <p className="font-medium">
                 Unsaved changes from {formatEditorDate(recovery.savedAt)} are still here.
               </p>
@@ -955,66 +981,57 @@ export default function ArticleEditor({ initial, categories, siteUrl }: Props) {
           )}
 
           <div className="card space-y-5 p-6">
-            <div>
-              <label className="block text-sm font-medium" htmlFor="title">
-                Title
-              </label>
-              <input
-                id="title"
+            <Field name="title">
+              <FieldLabel className="field-label">Title</FieldLabel>
+              <Input
                 data-testid="title"
-                className={inputClass}
+                className="input mt-1"
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
               />
-            </div>
+            </Field>
 
-            <div>
-              <label className="block text-sm font-medium" htmlFor="slug">
-                Slug
-              </label>
-              <input
-                id="slug"
+            <Field name="slug">
+              <FieldLabel className="field-label">Slug</FieldLabel>
+              <Input
                 data-testid="slug"
-                className={inputClass}
+                className="input mt-1"
                 value={slug}
                 placeholder="mon-article"
                 onChange={(event) => setSlug(event.target.value)}
               />
-              <p className="mt-1 text-xs text-muted-foreground">
+              <p className="field-help">
                 <span className="font-mono">/{effectiveSlug || "…"}/</span>
                 {initial?.status === "published"
                   ? " — published: the slug no longer follows the title."
                   : " — generated from the title when empty."}
               </p>
               {slugWillChange && initial ? (
-                <p className="mt-1 text-xs text-amber-600" data-testid="slug-redirect-note">
+                <p className="field-help" data-testid="slug-redirect-note">
                   Saving adds a permanent 301 from /{initial.slug}/ to the new path.
                 </p>
               ) : null}
-            </div>
+            </Field>
 
-            <div>
-              <label className="block text-sm font-medium" htmlFor="description">
-                Description (SEO)
-              </label>
-              <textarea
-                id="description"
+            <Field name="description">
+              <FieldLabel className="field-label">Description (SEO)</FieldLabel>
+              <Textarea
                 data-testid="description"
-                className={inputClass}
+                className="textarea mt-1"
                 rows={3}
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
               />
-            </div>
+            </Field>
 
             <div>
-              <label className="block text-sm font-medium" htmlFor="category">
+              <label className="field-label" htmlFor="category">
                 Category
               </label>
               <select
                 id="category"
                 data-testid="category"
-                className={inputClass}
+                className="select mt-1"
                 value={categoryId ?? ""}
                 onChange={(event) => setCategoryId(event.target.value || null)}
               >
@@ -1028,21 +1045,25 @@ export default function ArticleEditor({ initial, categories, siteUrl }: Props) {
             </div>
 
             <div>
-              <span className="block text-sm font-medium">Cover image</span>
-              {coverUrl && (
+              <span className="field-label">Cover image</span>
+              {coverUrl ? (
                 <img src={coverUrl} alt="" className="mt-2 h-32 rounded-md border object-cover" />
+              ) : (
+                <div className="mt-2 flex h-24 items-center justify-center rounded-md border border-dashed text-xs text-muted-foreground">
+                  No cover image yet
+                </div>
               )}
-              <label className="mt-3 block text-sm">
-                <span className="font-medium">Cover alt text</span>
-                <input
-                  className={inputClass}
+              <Field name="coverAlt">
+                <FieldLabel className="field-label mt-3">Cover alt text</FieldLabel>
+                <Input
+                  data-testid="cover-alt"
+                  className="input mt-1"
                   value={coverAlt}
                   onChange={(event) => setCoverAlt(event.target.value)}
                   placeholder="Describe the image: subject, source, date"
-                  data-testid="cover-alt"
                 />
-              </label>
-              <p className="mt-1 text-xs text-muted-foreground">
+              </Field>
+              <p className="field-help">
                 Shown under the image and read by screen readers. Empty: the article title is used
                 as the fallback.
               </p>
@@ -1050,6 +1071,7 @@ export default function ArticleEditor({ initial, categories, siteUrl }: Props) {
                 type="file"
                 accept="image/*"
                 data-testid="cover-input"
+                aria-label="Upload a cover image"
                 disabled={uploading}
                 onChange={(event) => {
                   const file = event.target.files?.[0];
@@ -1057,9 +1079,7 @@ export default function ArticleEditor({ initial, categories, siteUrl }: Props) {
                 }}
                 className="mt-2 block text-sm"
               />
-              <p className="mt-1 text-xs text-muted-foreground">
-                Converted to WebP in the browser before upload.
-              </p>
+              <p className="field-help">Converted to WebP in the browser before upload.</p>
             </div>
           </div>
 
@@ -1072,14 +1092,11 @@ export default function ArticleEditor({ initial, categories, siteUrl }: Props) {
               </p>
             </div>
 
-            <div>
-              <label className="block text-sm font-medium" htmlFor="meta-title">
-                Meta title
-              </label>
-              <input
-                id="meta-title"
+            <Field name="metaTitle">
+              <FieldLabel className="field-label">Meta title</FieldLabel>
+              <Input
                 data-testid="meta-title"
-                className={inputClass}
+                className="input mt-1"
                 value={metaTitle}
                 onChange={(event) => setMetaTitle(event.target.value)}
                 placeholder={title || "Article title"}
@@ -1091,23 +1108,20 @@ export default function ArticleEditor({ initial, categories, siteUrl }: Props) {
                 <span
                   className={
                     metaTitle.length > 60
-                      ? "shrink-0 text-amber-600"
+                      ? "shrink-0 text-destructive"
                       : "shrink-0 text-muted-foreground"
                   }
                 >
                   {metaTitle.length} / 60
                 </span>
               </div>
-            </div>
+            </Field>
 
-            <div>
-              <label className="block text-sm font-medium" htmlFor="meta-description">
-                Meta description
-              </label>
-              <textarea
-                id="meta-description"
+            <Field name="metaDescription">
+              <FieldLabel className="field-label">Meta description</FieldLabel>
+              <Textarea
                 data-testid="meta-description"
-                className={inputClass}
+                className="textarea mt-1"
                 rows={2}
                 value={metaDescription}
                 onChange={(event) => setMetaDescription(event.target.value)}
@@ -1122,31 +1136,28 @@ export default function ArticleEditor({ initial, categories, siteUrl }: Props) {
                 <span
                   className={
                     metaDescription.length > 160
-                      ? "shrink-0 text-amber-600"
+                      ? "shrink-0 text-destructive"
                       : "shrink-0 text-muted-foreground"
                   }
                 >
                   {metaDescription.length} / 160
                 </span>
               </div>
-            </div>
+            </Field>
 
-            <div>
-              <label className="block text-sm font-medium" htmlFor="canonical-url">
-                Canonical URL
-              </label>
-              <input
-                id="canonical-url"
+            <Field name="canonicalUrl">
+              <FieldLabel className="field-label">Canonical URL</FieldLabel>
+              <Input
                 data-testid="canonical-url"
-                className={inputClass}
+                className="input mt-1"
                 value={canonicalUrl}
                 onChange={(event) => setCanonicalUrl(event.target.value)}
                 placeholder={`${siteBase}/${slug || "slug"}/`}
               />
-              <p className="mt-1 text-xs text-muted-foreground">
+              <p className="field-help">
                 Optional. A path like <code>/slug/</code> or a full URL. Empty: the article URL.
               </p>
-            </div>
+            </Field>
 
             <label className="flex items-start gap-2.5 text-sm">
               <input
@@ -1168,14 +1179,14 @@ export default function ArticleEditor({ initial, categories, siteUrl }: Props) {
             <div className="rounded-md border p-3" data-testid="serp-preview">
               <div className="text-xs text-muted-foreground">Search preview</div>
               <div className="mt-2 min-w-0">
-                <div className="truncate text-[15px] leading-5 text-[#1a0dab]">
+                <div className="truncate text-[15px] leading-5 text-foreground">
                   {serpTitle}
                   {metaTitle.trim() ? "" : ` | ${siteHost}`}
                 </div>
-                <div className="truncate text-xs text-[#006621]">
+                <div className="truncate text-xs text-muted-foreground">
                   {siteHost} › {slug || "slug"}
                 </div>
-                <div className="mt-1 line-clamp-2 text-[13px] leading-5 text-[#545454]">
+                <div className="mt-1 line-clamp-2 text-[13px] leading-5 text-muted-foreground">
                   {serpDescription}
                 </div>
               </div>
@@ -1183,7 +1194,7 @@ export default function ArticleEditor({ initial, categories, siteUrl }: Props) {
 
             <div className="grid grid-cols-2 gap-3">
               <div className="overflow-hidden rounded-md border">
-                <div className="flex h-[110px] items-center justify-center bg-muted text-xs text-muted-foreground">
+                <div className="flex h-[110px] items-center justify-center bg-muted text-xs text-foreground/70">
                   {socialImage ? (
                     <img src={socialImage} alt="" className="h-full w-full object-cover" />
                   ) : (
@@ -1204,7 +1215,7 @@ export default function ArticleEditor({ initial, categories, siteUrl }: Props) {
                 <div className="mt-1 line-clamp-3 text-xs text-muted-foreground">
                   {serpDescription}
                 </div>
-                <div className="mt-2 truncate text-[11px] text-[#006621]">
+                <div className="mt-2 truncate text-[11px] text-muted-foreground">
                   {siteHost}/{slug || "slug"}/
                 </div>
               </div>
@@ -1213,7 +1224,7 @@ export default function ArticleEditor({ initial, categories, siteUrl }: Props) {
 
           <div className="card p-4">
             <div className="flex items-center justify-between gap-3">
-              <span className="block text-sm font-medium">Body (MDX)</span>
+              <span className="field-label">Body (MDX)</span>
               <span className="text-xs text-muted-foreground" data-testid="word-count">
                 {words} words · {minutes} min read
               </span>
@@ -1271,7 +1282,7 @@ export default function ArticleEditor({ initial, categories, siteUrl }: Props) {
           </div>
 
           <div className="card p-4">
-            <span className="block text-sm font-medium">Preview</span>
+            <span className="field-label">Preview</span>
             <div
               data-testid="preview"
               className="mdx-preview mt-1 rounded-md border p-4"
@@ -1296,31 +1307,46 @@ export default function ArticleEditor({ initial, categories, siteUrl }: Props) {
                   Close
                 </button>
               </div>
-              {historyBusy && <p className="mt-2 text-xs text-muted-foreground">Loading…</p>}
+              {historyBusy && (
+                <p className="mt-2 text-xs text-muted-foreground" aria-live="polite">
+                  Loading…
+                </p>
+              )}
               <ul className="mt-2 divide-y">
                 {revisions.map((revision) => (
-                  <li key={revision.id} className="flex items-center gap-3 py-2 text-[13px]">
-                    <span className="w-8 shrink-0 font-mono text-xs text-muted-foreground">
-                      v{revision.rev}
-                    </span>
-                    <span className="min-w-0 flex-1 truncate">{revision.title}</span>
-                    <span className="shrink-0 text-xs text-muted-foreground">
-                      {formatEditorDate(revision.createdAt)}
-                    </span>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      onClick={() => void viewRevision(revision)}
-                    >
-                      View
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-outline btn-sm"
-                      onClick={() => void restoreRevision(revision)}
-                    >
-                      Restore
-                    </button>
+                  <li
+                    key={revision.id}
+                    className="flex flex-col gap-2 py-2 text-[13px] sm:flex-row sm:items-center sm:gap-3"
+                  >
+                    <div className="flex min-w-0 flex-1 items-center gap-2">
+                      <span className="w-8 shrink-0 font-mono text-xs text-muted-foreground">
+                        v{revision.rev}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate" title={revision.title}>
+                          {revision.title}
+                        </div>
+                        <div className="text-[11px] text-muted-foreground">
+                          {formatEditorDate(revision.createdAt)}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex gap-2 pl-10 sm:pl-0">
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => void viewRevision(revision)}
+                      >
+                        View
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        onClick={() => void restoreRevision(revision)}
+                      >
+                        Restore
+                      </button>
+                    </div>
                   </li>
                 ))}
                 {!historyBusy && revisions.length === 0 && (
@@ -1361,7 +1387,12 @@ export default function ArticleEditor({ initial, categories, siteUrl }: Props) {
           )}
 
           {message && (
-            <p data-testid="message" className="text-sm text-muted-foreground">
+            <p
+              data-testid="message"
+              role="status"
+              aria-live="polite"
+              className="text-sm text-muted-foreground"
+            >
               {message}
             </p>
           )}
@@ -1375,9 +1406,9 @@ export default function ArticleEditor({ initial, categories, siteUrl }: Props) {
                 <div>
                   <div className="field-label">Status</div>
                   {status === "published" ? (
-                    <span className="badge badge-published">published</span>
+                    <StatusBadge status="published">published</StatusBadge>
                   ) : (
-                    <span className="badge badge-draft">draft</span>
+                    <StatusBadge status="draft">draft</StatusBadge>
                   )}
                 </div>
 

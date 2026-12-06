@@ -130,6 +130,7 @@ Step-by-step, from an empty Cloudflare account to a live blog: [`docs/getting-st
 | `bun run build:cms`                  | Admin build, verification only                                           |
 | `bun run check`                      | Biome + typecheck (both apps) + Vitest                                   |
 | `bun run e2e`                        | Playwright end-to-end (workers booted)                                   |
+| `bun run e2e:cms`                    | CMS e2e from a clean local D1/R2, then reset                             |
 | `bun run fonts`                      | Regenerate the committed font subsets from current content               |
 | `bun run deploy`                     | Guarded site deploy: checks, fonts, build, deploy, verify                |
 | `bun run migrate ../your-blog/files` | Import an existing Markdown blog into D1                                 |
@@ -165,6 +166,7 @@ R2's free tier is 10 GB, 1M Class A and 10M Class B operations per month. Media 
 | [`docs/getting-started.md`](./docs/getting-started.md)         | From a fresh clone to a live blog in six steps     |
 | [`docs/deployment.md`](./docs/deployment.md)                   | Template vs deployment, what is shared, sync rules |
 | [`docs/spec/split-site-cms.md`](./docs/spec/split-site-cms.md) | App boundaries and file layout                     |
+| [`docs/admin-ui.md`](./docs/admin-ui.md)                       | Admin screens, conventions, test runner            |
 | [`docs/backup.md`](./docs/backup.md)                           | Mirror format, restore drill, Time Travel runbook  |
 | [`docs/slug.md`](./docs/slug.md)                               | Slug pipeline and the MDX render rules             |
 | [`docs/figures/`](./docs/figures)                              | Figure specs and how to redraw them                |

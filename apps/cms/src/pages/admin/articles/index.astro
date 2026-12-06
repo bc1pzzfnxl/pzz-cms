@@ -3,6 +3,7 @@ import { env } from "cloudflare:workers";
 import { createContent } from "@pzz-cms/core";
 import { readingMinutes } from "@pzz-cms/core";
 import AdminLayout from "../../../layouts/AdminLayout.astro";
+import { StatusBadge } from "../../../components/spectrumui/status-badge";
 
 const content = createContent(env.DB);
 const [articles, categories] = await Promise.all([content.listAll(), content.listCategories()]);
@@ -37,7 +38,7 @@ const drafts = articles.length - published;
     </div>
 
     <div class="mb-4 flex flex-wrap items-center gap-2.5">
-        <div class="relative">
+        <div class="relative w-full sm:w-[270px]">
             <svg
                 viewBox="0 0 24 24"
                 class="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
@@ -51,29 +52,32 @@ const drafts = articles.length - published;
             <input
                 type="search"
                 class="input with-icon"
-                style="width: 270px"
                 placeholder="Search articles…"
                 data-article-search
                 aria-label="Search articles"
             />
         </div>
-        <div class="flex items-center gap-1 rounded-md border p-0.5">
-            <button type="button" class="btn btn-sm btn-ghost" data-filter-status="all">All</button>
-            <button type="button" class="btn btn-sm btn-ghost" data-filter-status="published">Published</button>
-            <button type="button" class="btn btn-sm btn-ghost" data-filter-status="draft">Drafts</button>
+        <div class="flex h-9 items-center gap-1 rounded-md border p-0.5">
+            <button type="button" class="btn filter-segment btn-ghost" data-filter-status="all">All</button>
+            <button type="button" class="btn filter-segment btn-ghost" data-filter-status="published">Published</button>
+            <button type="button" class="btn filter-segment btn-ghost" data-filter-status="draft">Drafts</button>
         </div>
-        <select class="select" style="width: 190px" data-filter-category aria-label="Filter by category">
-            <option value="">All categories</option>
-            {categories.map((category) => (
-                <option value={category.id}>{category.name}</option>
-            ))}
-        </select>
-        <select class="select" style="width: 190px" data-filter-issue aria-label="Filter by issue">
-            <option value="">All issues</option>
-            <option value="no-description">No description</option>
-            <option value="no-cover">No cover</option>
-            <option value="missing-alt">Missing alt</option>
-        </select>
+        <div class="w-full sm:w-[190px]">
+            <select class="select" data-filter-category aria-label="Filter by category">
+                <option value="">All categories</option>
+                {categories.map((category) => (
+                    <option value={category.id}>{category.name}</option>
+                ))}
+            </select>
+        </div>
+        <div class="w-full sm:w-[190px]">
+            <select class="select" data-filter-issue aria-label="Filter by issue">
+                <option value="">All issues</option>
+                <option value="no-description">No description</option>
+                <option value="no-cover">No cover</option>
+                <option value="missing-alt">Missing alt</option>
+            </select>
+        </div>
     </div>
 
     <div
@@ -84,12 +88,14 @@ const drafts = articles.length - published;
         <span class="text-[13px] font-medium" data-bulk-count data-testid="bulk-count">0 selected</span>
         <button type="button" class="btn btn-outline btn-sm" data-bulk="publish">Publish</button>
         <button type="button" class="btn btn-outline btn-sm" data-bulk="unpublish">Unpublish</button>
-        <select class="select" style="width: 170px" data-bulk-category aria-label="Move to category">
-            <option value="">Move to…</option>
-            {categories.map((category) => (
-                <option value={category.id}>{category.name}</option>
-            ))}
-        </select>
+        <div class="w-full sm:w-[170px]">
+            <select class="select" data-bulk-category aria-label="Move to category">
+                <option value="">Move to…</option>
+                {categories.map((category) => (
+                    <option value={category.id}>{category.name}</option>
+                ))}
+            </select>
+        </div>
         <button type="button" class="btn btn-outline btn-sm" data-bulk="category">Move</button>
         <button type="button" class="btn btn-outline btn-sm text-destructive" data-bulk="delete">Delete</button>
     </div>
@@ -97,7 +103,8 @@ const drafts = articles.length - published;
     <div class="card overflow-hidden">
         {
             articles.length > 0 ? (
-                <table class="data-table" data-articles-table>
+                <div class="overflow-x-auto">
+                    <table class="data-table w-full" data-articles-table>
                     <thead>
                         <tr>
                             <th class="w-8">
@@ -109,11 +116,11 @@ const drafts = articles.length - published;
                                 />
                             </th>
                             <th>Title</th>
-                            <th>Category</th>
-                            <th>Status</th>
-                            <th>Length</th>
-                            <th>Updated</th>
-                            <th class="w-[150px]" />
+                            <th class="hidden md:table-cell">Category</th>
+                            <th class="w-[104px]">Status</th>
+                            <th class="hidden lg:table-cell">Length</th>
+                            <th class="hidden lg:table-cell">Updated</th>
+                            <th class="w-[150px] mobile-hide md:table-cell" />
                         </tr>
                     </thead>
                     <tbody>
@@ -139,16 +146,28 @@ const drafts = articles.length - published;
                                     <a href={`/admin/${article.id}`} class="font-medium hover:underline">
                                         {article.title}
                                     </a>
-                                    <div class="mt-0.5 text-xs text-muted-foreground">/{article.slug}/</div>
-                                    {(!article.hasDescription || !article.hasCover || article.missingAlt) && (
-                                        <div class="mt-1 flex flex-wrap gap-1">
-                                            {!article.hasDescription && <span class="badge badge-warn">No description</span>}
-                                            {!article.hasCover && <span class="badge badge-warn">No cover</span>}
-                                            {article.missingAlt && <span class="badge badge-warn">Missing alt</span>}
-                                        </div>
-                                    )}
+                                    <div class="mt-1 flex flex-wrap items-center gap-1.5">
+                                        <span class="font-mono text-[10.5px] text-muted-foreground">
+                                            /{article.slug}/
+                                        </span>
+                                        {!article.hasDescription && (
+                                            <StatusBadge status="warning" className="px-2 py-0.5 text-[10px]">
+                                                No description
+                                            </StatusBadge>
+                                        )}
+                                        {!article.hasCover && (
+                                            <StatusBadge status="warning" className="px-2 py-0.5 text-[10px]">
+                                                No cover
+                                            </StatusBadge>
+                                        )}
+                                        {article.missingAlt && (
+                                            <StatusBadge status="warning" className="px-2 py-0.5 text-[10px]">
+                                                Missing alt
+                                            </StatusBadge>
+                                        )}
+                                    </div>
                                 </td>
-                                <td>
+                                <td class="hidden md:table-cell">
                                     {article.categoryId && categoryNames.has(article.categoryId) ? (
                                         <span class="badge badge-cat">{categoryNames.get(article.categoryId)}</span>
                                     ) : (
@@ -156,17 +175,13 @@ const drafts = articles.length - published;
                                     )}
                                 </td>
                                 <td>
-                                    {article.status === "published" ? (
-                                        <span class="badge badge-published">published</span>
-                                    ) : (
-                                        <span class="badge badge-draft">draft</span>
-                                    )}
+                                    <StatusBadge status={article.status}>{article.status}</StatusBadge>
                                 </td>
-                                <td class="text-muted-foreground" title={`${article.words} words`}>
+                                <td class="hidden text-muted-foreground lg:table-cell" title={`${article.words} words`}>
                                     {readingMinutes(article.words)} min
                                 </td>
-                                <td class="text-muted-foreground">{formatDate(article.updatedAt)}</td>
-                                <td class="text-right">
+                                <td class="hidden text-muted-foreground lg:table-cell">{formatDate(article.updatedAt)}</td>
+                                <td class="text-right mobile-hide md:table-cell">
                                     <a href={`/admin/${article.id}`} class="btn btn-ghost btn-sm">
                                         Edit
                                     </a>
@@ -181,9 +196,15 @@ const drafts = articles.length - published;
                             </tr>
                         ))}
                     </tbody>
-                </table>
+                    </table>
+                </div>
             ) : (
-                <p class="p-6 text-sm text-muted-foreground">No articles yet. Create the first one with "New article".</p>
+                <div class="p-10 text-center">
+                    <p class="text-sm font-medium">No articles yet</p>
+                    <p class="mt-1 text-[13px] text-muted-foreground">
+                        Start with a draft, then publish it when the metadata and cover are ready.
+                    </p>
+                </div>
             )
         }
         <div class="flex items-center justify-between border-t px-4 py-3 text-[13px] text-muted-foreground">
@@ -192,6 +213,8 @@ const drafts = articles.length - published;
     </div>
 
     <script>
+        import { confirmAction } from "../../../lib/confirm";
+
         const search = document.querySelector("[data-article-search]") as HTMLInputElement | null;
         const table = document.querySelector("[data-articles-table]");
         const countLabel = document.querySelector("[data-article-count]");
@@ -366,11 +389,13 @@ const drafts = articles.length - published;
                     }
                     payload.categoryId = categoryId;
                 }
-                if (
-                    action === "delete" &&
-                    !window.confirm(`Delete ${ids.length} article(s)? This cannot be undone.`)
-                ) {
-                    return;
+                if (action === "delete") {
+                    const yes = await confirmAction({
+                        title: `Delete ${ids.length} article${ids.length === 1 ? "" : "s"}?`,
+                        description: "This cannot be undone. The pages disappear from the public site.",
+                        confirmLabel: `Delete ${ids.length} article${ids.length === 1 ? "" : "s"}`,
+                    });
+                    if (!yes) return;
                 }
 
                 button.disabled = true;
@@ -420,3 +445,4 @@ const drafts = articles.length - published;
         filterRows();
     </script>
 </AdminLayout>
+

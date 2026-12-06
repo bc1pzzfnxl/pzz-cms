@@ -36,6 +36,7 @@
     "test": "bunx --bun vitest run",
     "test:watch": "bunx --bun vitest",
     "e2e": "playwright test",
+    "e2e:cms": "bun scripts/e2e-cms.ts",
     "migrate": "bun scripts/migrate.ts",
     "parity": "bun scripts/parity.ts",
     "images:optimize": "bun scripts/optimize-images.ts",
@@ -51,6 +52,7 @@
     "*.{ts,tsx,js,jsx,mjs,cjs,json,jsonc,css,md}": "biome check --write --no-errors-on-unmatched --files-ignore-unknown=true"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@biomejs/biome": "^2.6.4",
     "@playwright/test": "^1.64.0",
     "@pzz-cms/core": "workspace:*",

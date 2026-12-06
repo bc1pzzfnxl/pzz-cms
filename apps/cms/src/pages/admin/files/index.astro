@@ -45,8 +45,8 @@ import AdminLayout from "../../../layouts/AdminLayout.astro";
 
         <div class="mt-4 hidden" data-preview>
             <div class="mb-2 text-[13px] text-muted-foreground" data-preview-summary></div>
-            <div class="overflow-hidden rounded-md border">
-                <table class="w-full text-left text-[13px]">
+            <div class="overflow-x-auto rounded-md border">
+                <table class="w-full min-w-[640px] text-left text-[13px]">
                     <thead class="border-b bg-muted/50 text-[11px] uppercase tracking-wide text-muted-foreground">
                         <tr>
                             <th class="px-3 py-2 font-medium">File</th>
@@ -130,13 +130,13 @@ import AdminLayout from "../../../layouts/AdminLayout.astro";
             const label = action ?? "error";
             const color =
                 label === "created"
-                    ? "text-emerald-600"
+                    ? "border border-foreground/20 bg-muted font-medium text-foreground"
                     : label === "renamed"
-                        ? "text-amber-600"
+                        ? "border border-border text-muted-foreground"
                         : label === "error"
-                            ? "text-destructive"
-                            : "text-muted-foreground";
-            return `<span class="font-mono text-[11px] ${color}">${label}</span>`;
+                            ? "border border-destructive/30 bg-destructive/5 text-destructive"
+                            : "border border-border text-muted-foreground";
+            return `<span class="inline-flex rounded-full px-2 py-0.5 font-mono text-[10.5px] ${color}">${label}</span>`;
         };
 
         const renderResults = (items: ImportResult[], imported: boolean) => {

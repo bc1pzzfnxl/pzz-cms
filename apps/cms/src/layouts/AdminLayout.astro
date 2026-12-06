@@ -2,6 +2,11 @@
 import "../styles/admin.css";
 import { env } from "cloudflare:workers";
 import { createContent } from "@pzz-cms/core";
+import AdminCommand from "../components/admin/AdminCommand";
+import AdminToaster from "../components/admin/AdminToaster";
+import ConfirmHost from "../components/admin/ConfirmHost";
+import MobileNav from "../components/admin/MobileNav";
+import ThemeToggle from "../components/admin/ThemeToggle";
 
 interface Props {
   title: string;
@@ -25,45 +30,67 @@ const section = path.startsWith("/admin/articles")
         ? "files"
         : path.startsWith("/admin/media")
           ? "media"
-        : path.startsWith("/admin/redirects")
-          ? "redirects"
-          : path.startsWith("/admin/quality")
-            ? "quality"
-            : path.startsWith("/admin/site")
-        ? "identity"
-        : path.startsWith("/admin/appearance")
-              ? "appearance"
-              : path.startsWith("/admin/webhooks")
-                ? "webhooks"
-                : path === "/admin" || path === "/admin/"
-                  ? "dashboard"
-                  : "articles";
+          : path.startsWith("/admin/redirects")
+            ? "redirects"
+            : path.startsWith("/admin/quality")
+              ? "quality"
+              : path.startsWith("/admin/site")
+                ? "identity"
+                : path.startsWith("/admin/appearance")
+                  ? "appearance"
+                  : path.startsWith("/admin/webhooks")
+                    ? "webhooks"
+                    : path === "/admin" || path === "/admin/"
+                      ? "dashboard"
+                      : "articles";
 
-const nav = [
-  { key: "dashboard", href: "/admin/", label: "Overview", count: null as number | null },
+const groups = [
   {
-    key: "articles",
-    href: "/admin/articles/",
-    label: "Articles",
-    count: stats.articles.published + stats.articles.draft,
+    label: "Overview",
+    items: [
+      {
+        key: "dashboard",
+        href: "/admin/",
+        label: "Overview",
+        count: null as number | null,
+      },
+    ],
   },
-  { key: "categories", href: "/admin/categories/", label: "Categories", count: stats.categories },
   {
-    key: "documents",
-    href: "/admin/documents/",
-    label: "Documents",
-    count: stats.documents.published + stats.documents.draft,
+    label: "Content",
+    items: [
+      {
+        key: "articles",
+        href: "/admin/articles/",
+        label: "Articles",
+        count: stats.articles.published + stats.articles.draft,
+      },
+      {
+        key: "categories",
+        href: "/admin/categories/",
+        label: "Categories",
+        count: stats.categories,
+      },
+      {
+        key: "documents",
+        href: "/admin/documents/",
+        label: "Documents",
+        count: stats.documents.published + stats.documents.draft,
+      },
+      { key: "files", href: "/admin/files/", label: "Content files", count: null },
+      { key: "media", href: "/admin/media/", label: "Media", count: stats.media },
+    ],
   },
-  { key: "files", href: "/admin/files/", label: "Content files", count: null },
-  { key: "media", href: "/admin/media/", label: "Media", count: stats.media },
-];
-
-const siteNav = [
-  { key: "identity", href: "/admin/site/", label: "Site identity" },
-  { key: "quality", href: "/admin/quality/", label: "Quality" },
-  { key: "redirects", href: "/admin/redirects/", label: "Redirects" },
-  { key: "appearance", href: "/admin/appearance/", label: "Site appearance" },
-  { key: "webhooks", href: "/admin/webhooks/", label: "Webhooks" },
+  {
+    label: "Site",
+    items: [
+      { key: "identity", href: "/admin/site/", label: "Site identity", count: null },
+      { key: "quality", href: "/admin/quality/", label: "Quality", count: null },
+      { key: "redirects", href: "/admin/redirects/", label: "Redirects", count: null },
+      { key: "appearance", href: "/admin/appearance/", label: "Site appearance", count: null },
+      { key: "webhooks", href: "/admin/webhooks/", label: "Webhooks", count: null },
+    ],
+  },
 ];
 
 const icons: Record<string, string> = {
@@ -89,6 +116,33 @@ const icons: Record<string, string> = {
   webhooks:
     '<path d="M18 16.98h-5.99c-1.1 0-1.95.94-2.48 1.9A4 4 0 0 1 2 17c.01-.7.2-1.4.57-2"/><path d="m6 17 3.13-5.78c.53-.97.1-2.18-.5-3.1a4 4 0 1 1 6.89-4.06"/><path d="m12 6 3.13 5.73C15.66 12.7 16.9 13 18 13a4 4 0 0 1 0 8"/>',
 };
+
+const paletteGroups = groups.map((group) => ({
+  label: group.label,
+  items: group.items.map((item) => ({
+    value: `nav:${item.key}`,
+    label: item.label,
+    href: item.href,
+    icon: item.key,
+  })),
+}));
+
+const recent = stats.recent.slice(0, 4).map((article) => ({
+  value: `recent:${article.id}`,
+  label: article.title,
+  href: `/admin/${article.id}/`,
+  icon: "articles",
+}));
+
+const mobileGroups = groups.map((group) => ({
+  label: group.label,
+  items: group.items.map((item) => ({
+    href: item.href,
+    label: item.label,
+    count: item.count,
+    active: section === item.key,
+  })),
+}));
 ---
 
 <!doctype html>
@@ -98,92 +152,88 @@ const icons: Record<string, string> = {
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="robots" content="noindex, nofollow" />
         <title>{title} · {site.name}</title>
+        <script is:inline>
+            try {
+                const stored = localStorage.getItem("pzz-admin-theme");
+                if (stored === "dark") document.documentElement.classList.add("dark");
+            } catch {}
+        </script>
     </head>
-    <body class="min-h-screen">
+    <body class="min-h-screen bg-background text-foreground">
+        <a
+            href="#admin-main"
+            class="sr-only rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100]"
+        >
+            Skip to content
+        </a>
+
         <aside
-            class="fixed inset-y-0 left-0 z-40 flex w-[264px] flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground"
+            class="fixed inset-y-0 left-0 z-40 hidden w-[248px] flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground lg:flex"
         >
             <div class="flex h-16 items-center gap-2.5 border-b border-sidebar-border px-4">
                 <div
-                    class="flex h-8 w-8 items-center justify-center rounded-md bg-sidebar-primary text-sidebar-primary-foreground"
+                    class="flex size-8 items-center justify-center rounded-md bg-sidebar-primary text-xs font-bold text-sidebar-primary-foreground"
                 >
-                    <span class="text-sm font-bold">pz</span>
+                    pz
                 </div>
-                <div class="leading-tight">
-                    <div class="text-[15px] font-semibold tracking-tight">{site.name}</div>
+                <div class="min-w-0 leading-tight">
+                    <div class="truncate text-[15px] font-semibold tracking-tight">{site.name}</div>
                     <div class="text-[11.5px] text-muted-foreground">local admin</div>
                 </div>
             </div>
 
-            <nav class="flex-1 space-y-1 overflow-y-auto p-2.5">
-                <div data-nav-group>
-                    <div class="px-2.5 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                        Overview
+            <nav class="flex-1 overflow-y-auto p-2.5">
+                {groups.map((group) => (
+                    <div>
+                        <div class="px-2.5 pb-1 pt-4 text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">
+                            {group.label}
+                        </div>
+                        {group.items.map((item) => (
+                            <a
+                                href={item.href}
+                                aria-current={section === item.key ? "page" : undefined}
+                                class:list={[
+                                  "flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm transition-colors",
+                                  section === item.key
+                                    ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
+                                    : "text-sidebar-foreground hover:bg-sidebar-accent",
+                                ]}
+                            >
+                                <svg
+                                    viewBox="0 0 24 24"
+                                    class:list={[
+                                      "size-4 shrink-0",
+                                      section === item.key ? "text-foreground" : "text-muted-foreground",
+                                    ]}
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1.75"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    set:html={icons[item.key]}
+                                />
+                                <span class="truncate">{item.label}</span>
+                                {item.count !== null ? (
+                                    <span class="ml-auto rounded-full border border-sidebar-border bg-background/70 px-2 py-0.5 text-[10.5px] text-sidebar-accent-foreground">
+                                        {item.count}
+                                    </span>
+                                ) : null}
+                            </a>
+                        ))}
                     </div>
-                    {nav.slice(0, 1).map((item) => (
-                        <a href={item.href} class:list={["nav-item", { active: section === item.key }]}>
-                            <svg
-                                viewBox="0 0 24 24"
-                                class="h-4 w-4"
-                                fill="none"
-                                stroke="currentColor"
-                                stroke-width="1.75"
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                                set:html={icons[item.key]}
-                            />
-                            {item.label}
-                        </a>
-                    ))}
-                    <div class="px-2.5 pb-1 pt-5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                        Content
-                    </div>
-                    {nav.slice(1).map((item) => (
-                        <a href={item.href} class:list={["nav-item", { active: section === item.key }]}>
-                            <svg
-                                viewBox="0 0 24 24"
-                                class="h-4 w-4"
-                                fill="none"
-                                stroke="currentColor"
-                                stroke-width="1.75"
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                                set:html={icons[item.key]}
-                            />
-                            {item.label}
-                            {item.count !== null ? (
-                                <span class="ml-auto rounded-full bg-sidebar-accent px-2 py-0.5 text-[11px] text-sidebar-accent-foreground">
-                                    {item.count}
-                                </span>
-                            ) : null}
-                        </a>
-                    ))}
-                    <div class="px-2.5 pb-1 pt-5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                        Site
-                    </div>
-                    {siteNav.map((item) => (
-                        <a href={item.href} class:list={["nav-item", { active: section === item.key }]}>
-                            <svg
-                                viewBox="0 0 24 24"
-                                class="h-4 w-4"
-                                fill="none"
-                                stroke="currentColor"
-                                stroke-width="1.75"
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                                set:html={icons[item.key]}
-                            />
-                            {item.label}
-                        </a>
-                    ))}
-                </div>
+                ))}
             </nav>
 
             <div class="border-t border-sidebar-border p-2.5">
-                <a class="nav-item w-full" href={siteUrl} target="_blank" rel="noreferrer">
+                <a
+                    class="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent"
+                    href={siteUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                >
                     <svg
                         viewBox="0 0 24 24"
-                        class="h-4 w-4"
+                        class="size-4 text-muted-foreground"
                         fill="none"
                         stroke="currentColor"
                         stroke-width="1.75"
@@ -199,161 +249,49 @@ const icons: Record<string, string> = {
             </div>
         </aside>
 
-        <div class="pl-[264px]">
+        <div class="lg:pl-[248px]">
             <header
-                class="sticky top-0 z-30 flex h-16 items-center gap-3 border-b bg-background/85 px-7 backdrop-blur"
+                class="sticky top-0 z-30 flex h-16 items-center gap-2 border-b bg-background/85 px-4 backdrop-blur sm:gap-3 sm:px-6"
             >
-                <div class="flex items-center gap-1.5 text-sm text-muted-foreground">
-                    <span>{site.name}</span>
-                    <svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2">
+                <MobileNav
+                    client:load
+                    groups={mobileGroups}
+                    siteUrl={siteUrl}
+                    siteName={site.name}
+                />
+
+                <div class="hidden min-w-0 items-center gap-1.5 text-sm text-muted-foreground sm:flex">
+                    <span class="max-w-[180px] truncate">{site.name}</span>
+                    <svg
+                        viewBox="0 0 24 24"
+                        class="size-3.5 shrink-0"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                    >
                         <path d="m9 18 6-6-6-6"></path>
                     </svg>
-                    <span class="font-medium text-foreground">{title}</span>
+                    <span class="max-w-[220px] truncate font-medium text-foreground">{title}</span>
                 </div>
 
-                <button
-                    type="button"
-                    class="ml-auto flex h-9 w-[290px] items-center gap-2 rounded-md border px-3 text-left text-[13.5px] text-muted-foreground hover:bg-accent"
-                    data-cmd-open
-                >
-                    <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-                        <circle cx="11" cy="11" r="7"></circle>
-                        <path d="m21 21-4.3-4.3"></path>
-                    </svg>
-                    Search…
-                    <span class="ml-auto rounded border bg-muted px-1.5 text-xs text-muted-foreground">Ctrl K</span>
-                </button>
+                <div class="ml-auto w-full max-w-[380px]">
+                    <AdminCommand
+                        client:load
+                        groups={paletteGroups}
+                        recent={recent}
+                        siteUrl={siteUrl}
+                    />
+                </div>
+
+                <ThemeToggle client:idle />
             </header>
 
-            <main class="mx-auto max-w-6xl px-7 py-8">
+            <main id="admin-main" class="mx-auto max-w-6xl px-4 py-7 sm:px-6 lg:py-9">
                 <slot />
             </main>
         </div>
 
-        <!-- Command palette -->
-        <div class="cmd-overlay" data-cmd aria-hidden="true">
-            <div class="w-[600px] overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-2xl">
-                <div class="flex items-center gap-2 border-b px-3">
-                    <svg viewBox="0 0 24 24" class="h-4 w-4 text-muted-foreground" fill="none" stroke="currentColor" stroke-width="2">
-                        <circle cx="11" cy="11" r="7"></circle>
-                        <path d="m21 21-4.3-4.3"></path>
-                    </svg>
-                    <input
-                        class="h-12 w-full bg-transparent text-sm outline-none"
-                        placeholder="Search a page, an article, an action…"
-                        data-cmd-input
-                    />
-                    <span class="rounded border bg-muted px-1.5 text-xs text-muted-foreground">Esc</span>
-                </div>
-                <div class="max-h-[360px] overflow-y-auto p-2" data-cmd-list>
-                    <div class="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Navigation</div>
-                    {[...nav, ...siteNav].map((item) => (
-                        <a href={item.href} class="cmd-item" data-cmd-item>
-                            <svg
-                                viewBox="0 0 24 24"
-                                class="h-4 w-4"
-                                fill="none"
-                                stroke="currentColor"
-                                stroke-width="1.75"
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                                set:html={icons[item.key]}
-                            />
-                            {item.label}
-                        </a>
-                    ))}
-                    <div class="px-2.5 pb-1 pt-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Actions</div>
-                    <a href="/admin/new/" class="cmd-item" data-cmd-item>
-                        <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2">
-                            <path d="M12 5v14M5 12h14"></path>
-                        </svg>
-                        New article
-                    </a>
-                    <a href="/admin/documents/" class="cmd-item" data-cmd-item>
-                        <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2">
-                            <path d="M12 16V4"></path><path d="m6 10 6-6 6 6"></path><path d="M4 20h16"></path>
-                        </svg>
-                        Import a JSON document
-                    </a>
-                    <a href={siteUrl} target="_blank" rel="noreferrer" class="cmd-item" data-cmd-item>
-                        <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2">
-                            <path d="M15 3h6v6"></path><path d="M10 14 21 3"></path>
-                        </svg>
-                        View site
-                    </a>
-                    <div class="px-2.5 pb-1 pt-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Recent articles</div>
-                    {stats.recent.slice(0, 3).map((article) => (
-                        <a href={`/admin/${article.id}`} class="cmd-item" data-cmd-item>
-                            {article.title}
-                        </a>
-                    ))}
-                </div>
-            </div>
-        </div>
-
-        <div class="fixed bottom-4 right-4 z-[80] flex w-[320px] flex-col gap-2" data-toasts></div>
-
-        <script>
-            const $ = (selector: string) => document.querySelector(selector);
-            const $$ = (selector: string) => document.querySelectorAll(selector);
-
-            type ToastKind = "success" | "danger";
-
-            const toast = (message: string, kind: ToastKind = "success") => {
-                const host = $("[data-toasts]");
-                if (!host) return;
-                const el = document.createElement("div");
-                el.className = "toast";
-                el.innerHTML = `<span style="color:${kind === "danger" ? "var(--destructive)" : "var(--primary)"}">●</span><span></span>`;
-                const text = el.querySelector("span:last-child");
-                if (text) text.textContent = message;
-                host.appendChild(el);
-                setTimeout(() => el.remove(), 3200);
-            };
-
-            // Shared helper: components call window.toast("…").
-            (window as Window & { toast?: (message: string, kind?: ToastKind) => void }).toast = toast;
-
-            /* ---- Command palette ---- */
-            const openCommand = () => {
-                const overlay = $("[data-cmd]");
-                overlay?.classList.add("open");
-                overlay?.setAttribute("aria-hidden", "false");
-                setTimeout(() => ($("[data-cmd-input]") as HTMLInputElement | null)?.focus(), 30);
-            };
-            const closeCommand = () => {
-                const overlay = $("[data-cmd]");
-                overlay?.classList.remove("open");
-                overlay?.setAttribute("aria-hidden", "true");
-                const input = $("[data-cmd-input]") as HTMLInputElement | null;
-                if (input) input.value = "";
-                filterCommand();
-            };
-            const filterCommand = () => {
-                const query = (($("[data-cmd-input]") as HTMLInputElement | null)?.value ?? "").toLowerCase();
-                $$("[data-cmd-list] [data-cmd-item]").forEach((item) => {
-                    (item as HTMLElement).style.display = item.textContent?.toLowerCase().includes(query)
-                        ? ""
-                        : "none";
-                });
-            };
-
-            $$("[data-cmd-open]").forEach((button) => button.addEventListener("click", openCommand));
-            $("[data-cmd-input]")?.addEventListener("input", filterCommand);
-            $("[data-cmd]")?.addEventListener("click", (event) => {
-                if (event.target === event.currentTarget) closeCommand();
-            });
-            document.addEventListener("keydown", (event) => {
-                if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
-                    event.preventDefault();
-                    openCommand();
-                }
-                if (event.key === "Escape") closeCommand();
-            });
-        </script>
+        <AdminToaster client:load />
+        <ConfirmHost client:load />
     </body>
 </html>
-
-
-
-

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "spectrum-ui": {
+        "type": "local",
+        "command": ["bunx", "@spectrumui/mcp"],
+        "cwd": "apps/cms"
+      }
+    }
+  }
+}

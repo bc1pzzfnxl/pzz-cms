@@ -51,6 +51,15 @@
       "formatter": {
         "enabled": false
       }
+    },
+    {
+      "includes": ["apps/cms/src/components/spectrumui/**", ".agents/skills/**"],
+      "linter": {
+        "enabled": false
+      },
+      "formatter": {
+        "enabled": false
+      }
     }
   ]
 }

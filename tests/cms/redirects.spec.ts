@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { SITE_BASE_URL } from "../helpers";
+import { SITE_BASE_URL, waitForHydration } from "../helpers";
 
 test("adds a redirect, counts its hits and deletes it", async ({ page }) => {
   await page.goto("/admin/redirects/");
+  await waitForHydration(page);
   await page.getByTestId("redirect-from").fill("/e2e-ancien");
   await page.getByTestId("redirect-to").fill("/premier-article");
   await page.getByRole("button", { name: "Add redirect" }).click();
@@ -23,11 +24,9 @@ test("adds a redirect, counts its hits and deletes it", async ({ page }) => {
     "1",
   );
 
-  page.once("dialog", (dialog) => dialog.accept());
-  await page
-    .locator('[data-redirect-row="/e2e-ancien/"]')
-    .getByRole("button", { name: "Delete" })
-    .click();
+  await row.getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByRole("alertdialog")).toContainText("Delete the redirect");
+  await page.getByRole("button", { name: "Delete redirect" }).click();
   await expect(page.locator('[data-redirect-row="/e2e-ancien/"]')).toHaveCount(0);
 });
 

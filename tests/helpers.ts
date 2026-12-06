@@ -16,3 +16,12 @@ export async function gotoPublic(page: Page, path: string) {
 export function publicRequest(page: Page, path: string) {
   return page.request.get(`${SITE_BASE_URL}${path}`);
 }
+
+/**
+ * Wait until every Astro island on the page has hydrated. Tests that type into
+ * a React form immediately after `goto` would otherwise race the dynamic
+ * import and lose the value when React takes over.
+ */
+export async function waitForHydration(page: Page) {
+  await page.waitForFunction(() => document.querySelector("astro-island[ssr]") === null);
+}

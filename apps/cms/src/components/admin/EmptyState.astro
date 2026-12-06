@@ -1,0 +1,20 @@
+---
+interface Props {
+  title: string;
+  description?: string;
+}
+
+const { title, description } = Astro.props;
+---
+
+<div class="card px-6 py-12 text-center" data-empty-state>
+    <p class="text-sm font-medium">{title}</p>
+    {description && <p class="mx-auto mt-1 max-w-[440px] text-[13px] text-muted-foreground">{description}</p>}
+    {
+        Astro.slots.has("default") && (
+            <div class="mt-4 flex flex-wrap justify-center gap-2">
+                <slot />
+            </div>
+        )
+    }
+</div>
