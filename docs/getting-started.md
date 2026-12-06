@@ -117,6 +117,11 @@ In the admin: create categories, then articles. Article fields:
 - **Bulk and duplicate** — tick rows (`Shift+click` for a range), then publish,
   unpublish, move to a category or delete. **Duplicate** opens a draft copy with
   a `-copy` slug and a fresh history.
+- **Series** — `/admin/series/` groups articles into an ordered reading path
+  published at `/serie/<slug>/`. Pick the series and its position in the article
+  editor; reorder the whole series with the `↑`/`↓` buttons. A part shows its
+  position and previous/next links on the article page; a rename keeps the old
+  URL as a 301. Deleting a series keeps its articles.
 - **Quality** — `/admin/quality/` lints every article from the MDX AST:
   metadata lengths, the single-`h1` rule, heading order, alt text, vague link
   labels, and internal links that point nowhere. External links are checked on

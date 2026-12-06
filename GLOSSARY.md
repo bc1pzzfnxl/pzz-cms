@@ -105,6 +105,15 @@ position. One category per article, nullable. The home groups articles by
 category and links to its public page at `/categorie/<slug>/`; deleting a
 category leaves its articles uncategorised.
 
+## Series
+
+An ordered reading path for articles, stored in the `series` table and linked
+through `articles.series_id` and `articles.series_order` (1-based). Unlike a
+category, the order is explicit and edited in the admin; an article without an
+order sorts last. The public page is `/serie/<slug>/`, and an article shows its
+position plus previous/next links. Deleting a series leaves its articles in
+place, without a series. Renaming the slug creates a 301.
+
 ## Document
 
 A JSON document rendered as a page at `/<slug>/`, separate from articles. Stored

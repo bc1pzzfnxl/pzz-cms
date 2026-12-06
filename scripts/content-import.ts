@@ -66,6 +66,12 @@ interface MediaFile {
   alt: string | null;
 }
 
+interface SeriesFile {
+  slug: string;
+  name: string;
+  description: string | null;
+}
+
 interface ExistingArticle {
   id: string;
   slug: string;
@@ -77,6 +83,8 @@ interface ExistingArticle {
   body_mdx: string;
   og_image_key: string | null;
   category_id: string | null;
+  series_id: string | null;
+  series_order: number | null;
   meta_title: string | null;
   meta_description: string | null;
   canonical_url: string | null;
@@ -127,6 +135,12 @@ function loadMediaFile(): MediaFile[] {
   return JSON.parse(readFileSync(path, "utf8")) as MediaFile[];
 }
 
+function loadSeriesFile(): SeriesFile[] {
+  const path = join(dir, "series.json");
+  if (!existsSync(path)) return [];
+  return JSON.parse(readFileSync(path, "utf8")) as SeriesFile[];
+}
+
 function articleFiles(): string[] {
   const path = join(dir, "articles");
   if (!existsSync(path)) throw new Error(`No articles directory at ${path}`);
@@ -164,6 +178,7 @@ async function execute(sql: string): Promise<void> {
 async function planFile(
   name: string,
   categories: Map<string, string>,
+  series: Map<string, string>,
   claims: Map<string, string>,
   existingById: Map<string, ExistingArticle>,
   existingBySlug: Map<string, ExistingArticle>,
@@ -194,6 +209,12 @@ async function planFile(
     throw new Error(`Unknown category "${article.category}".`);
   }
 
+  const seriesId = article.series ? (series.get(article.series) ?? null) : null;
+  if (article.series && !seriesId) {
+    throw new Error(`Unknown series "${article.series}".`);
+  }
+  const seriesOrder = seriesId === null ? null : article.seriesOrder;
+
   const existing = byId ?? bySlug ?? null;
   const oldSlug = existing && existing.slug !== article.slug ? existing.slug : null;
   const publishedAt =
@@ -212,6 +233,8 @@ async function planFile(
       existing.status === article.status &&
       existing.og_image_key === article.imageKey &&
       existing.category_id === categoryId &&
+      existing.series_id === seriesId &&
+      existing.series_order === seriesOrder &&
       existing.published_at === publishedAt &&
       existing.meta_title === article.metaTitle &&
       existing.meta_description === article.metaDescription &&
@@ -245,6 +268,8 @@ async function planFile(
       `lang = ${sqlValue(article.lang)}`,
       `og_image_key = ${sqlValue(article.imageKey)}`,
       `category_id = ${sqlValue(categoryId)}`,
+      `series_id = ${sqlValue(seriesId)}`,
+      `series_order = ${seriesOrder ?? "NULL"}`,
       `published_at = ${sqlValue(publishedAt)}`,
       `updated_at = ${sqlValue(updatedAt)}`,
       `meta_title = ${sqlValue(article.metaTitle)}`,
@@ -269,6 +294,8 @@ async function planFile(
           "lang",
           "og_image_key",
           "category_id",
+          "series_id",
+          "series_order",
           "published_at",
           "updated_at",
           "meta_title",
@@ -318,6 +345,8 @@ async function planFile(
     body_mdx: article.bodyMdx,
     og_image_key: article.imageKey,
     category_id: categoryId,
+    series_id: seriesId,
+    series_order: seriesOrder,
     meta_title: article.metaTitle,
     meta_description: article.metaDescription,
     canonical_url: article.canonicalUrl,
@@ -342,6 +371,8 @@ async function planFile(
 async function importOnce(names: string[]): Promise<{ planned: PlannedImport[]; sql: string }> {
   const categoryRows = query<{ id: string; slug: string }>("SELECT id, slug FROM categories");
   const categories = new Map(categoryRows.map((row) => [row.slug, row.id]));
+  const seriesRows = query<{ id: string; slug: string }>("SELECT id, slug FROM series");
+  const series = new Map(seriesRows.map((row) => [row.slug, row.id]));
   const statements: string[] = [];
 
   for (const category of loadCategoriesFile()) {
@@ -354,6 +385,19 @@ async function importOnce(names: string[]): Promise<{ planned: PlannedImport[]; 
         category.description,
       )}, ${category.position})
        ON CONFLICT(slug) DO UPDATE SET name = excluded.name, description = excluded.description, position = excluded.position;`,
+    );
+  }
+
+  for (const entry of loadSeriesFile()) {
+    const id = series.get(entry.slug) ?? crypto.randomUUID();
+    series.set(entry.slug, id);
+    statements.push(
+      `INSERT INTO series (id, slug, name, description, updated_at) VALUES (${sqlValue(
+        id,
+      )}, ${sqlValue(entry.slug)}, ${sqlValue(entry.name)}, ${sqlValue(
+        entry.description,
+      )}, ${sqlValue(now())})
+       ON CONFLICT(slug) DO UPDATE SET name = excluded.name, description = excluded.description, updated_at = excluded.updated_at;`,
     );
   }
 
@@ -370,8 +414,9 @@ async function importOnce(names: string[]): Promise<{ planned: PlannedImport[]; 
 
   const existingRows = query<ExistingArticle>(
     `SELECT a.id, a.slug, a.status, a.published_at, a.rev, a.title, a.description,
-            a.body_mdx, a.og_image_key, a.category_id, a.meta_title,
-            a.meta_description, a.canonical_url, a.noindex, m.alt AS cover_alt
+            a.body_mdx, a.og_image_key, a.category_id, a.series_id, a.series_order,
+            a.meta_title, a.meta_description, a.canonical_url, a.noindex,
+            m.alt AS cover_alt
      FROM articles a
      LEFT JOIN media m ON m.r2_key = a.og_image_key`,
   );
@@ -387,6 +432,7 @@ async function importOnce(names: string[]): Promise<{ planned: PlannedImport[]; 
     const result = await planFile(
       name,
       categories,
+      series,
       claims,
       existingById,
       existingBySlug,

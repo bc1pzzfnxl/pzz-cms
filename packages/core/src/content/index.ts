@@ -19,6 +19,7 @@ import type {
   CreateCategoryInput,
   CreateDocumentInput,
   CreateMediaInput,
+  CreateSeriesInput,
   CreateWebhookInput,
   Database,
   Document,
@@ -27,16 +28,22 @@ import type {
   Media,
   MediaRow,
   Redirect,
+  Series,
+  SeriesArticle,
+  SeriesNavigation,
+  SeriesRow,
+  SeriesSummary,
   UpdateArticleInput,
   UpdateCategoryInput,
   UpdateDocumentInput,
+  UpdateSeriesInput,
   UpdateWebhookInput,
   Webhook,
   WebhookDelivery,
 } from "./types";
 
 const ARTICLE_COLUMNS =
-  "id, slug, title, description, body_mdx, body_html, status, lang, og_image_key, author, category_id, published_at, created_at, updated_at, rev, preview_token, meta_title, meta_description, canonical_url, noindex";
+  "id, slug, title, description, body_mdx, body_html, status, lang, og_image_key, author, category_id, series_id, series_order, published_at, created_at, updated_at, rev, preview_token, meta_title, meta_description, canonical_url, noindex";
 
 const DOCUMENT_COLUMNS =
   "id, slug, title, description, body_json, status, published_at, created_at, updated_at, rev";
@@ -69,6 +76,8 @@ function toArticle(row: ArticleRow): Article {
     ogImageKey: row.og_image_key,
     author: row.author,
     categoryId: row.category_id,
+    seriesId: row.series_id,
+    seriesOrder: row.series_order,
     publishedAt: row.published_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -87,6 +96,7 @@ export interface DashboardStats {
   documents: { published: number; draft: number };
   media: number;
   categories: number;
+  series: number;
   /** Published articles per month, oldest first (six months max). */
   publicationsByMonth: { month: string; count: number }[];
   /** Published article count per category, highest first. */
@@ -227,6 +237,20 @@ export interface Content {
   createCategory(input: CreateCategoryInput): Promise<Category>;
   updateCategory(id: string, input: UpdateCategoryInput): Promise<Category>;
   deleteCategory(id: string): Promise<void>;
+
+  // Editorial series
+  listSeries(): Promise<SeriesSummary[]>;
+  getSeriesById(id: string): Promise<Series | null>;
+  getSeriesBySlug(slug: string): Promise<Series | null>;
+  /** Published articles of a series, in reading order. */
+  listPublishedBySeries(seriesId: string): Promise<ArticleSummary[]>;
+  /** Position, previous and next of an article in its series. */
+  getSeriesNavigation(articleId: string): Promise<SeriesNavigation | null>;
+  createSeries(input: CreateSeriesInput): Promise<Series>;
+  updateSeries(id: string, input: UpdateSeriesInput): Promise<Series>;
+  deleteSeries(id: string): Promise<void>;
+  /** Renumber the series 1..n in the given order. */
+  reorderSeries(seriesId: string, articleIds: string[]): Promise<void>;
 
   // JSON documents
   listDocuments(): Promise<AdminDocumentSummary[]>;
@@ -488,6 +512,87 @@ export function createContent(db: Database): Content {
   async function categorySlugs(): Promise<string[]> {
     const { results } = await db.prepare("SELECT slug FROM categories").all<{ slug: string }>();
     return results.map((row) => row.slug);
+  }
+
+  function toSeries(row: SeriesRow): Series {
+    return {
+      id: row.id,
+      slug: row.slug,
+      name: row.name,
+      description: row.description,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    };
+  }
+
+  async function getSeriesById(id: string): Promise<Series | null> {
+    const row = await db
+      .prepare(
+        "SELECT id, slug, name, description, created_at, updated_at FROM series WHERE id = ?",
+      )
+      .bind(id)
+      .first<SeriesRow>();
+    return row ? toSeries(row) : null;
+  }
+
+  async function getSeriesBySlug(slug: string): Promise<Series | null> {
+    const row = await db
+      .prepare(
+        "SELECT id, slug, name, description, created_at, updated_at FROM series WHERE slug = ?",
+      )
+      .bind(slug)
+      .first<SeriesRow>();
+    return row ? toSeries(row) : null;
+  }
+
+  async function seriesSlugs(): Promise<string[]> {
+    const { results } = await db.prepare("SELECT slug FROM series").all<{ slug: string }>();
+    return results.map((row) => row.slug);
+  }
+
+  /** Next free position in a series; null series orders sort last anyway. */
+  async function nextSeriesOrder(seriesId: string): Promise<number> {
+    const row = await db
+      .prepare(
+        "SELECT COALESCE(MAX(series_order), 0) + 1 AS next FROM articles WHERE series_id = ?",
+      )
+      .bind(seriesId)
+      .first<{ next: number }>();
+    return row?.next ?? 1;
+  }
+
+  /** Articles of a series in reading order; null orders sort last. */
+  async function seriesArticles(seriesId: string): Promise<SeriesArticle[]> {
+    const { results } = await db
+      .prepare(
+        `SELECT id, slug, title, status, series_order, published_at, updated_at
+         FROM articles
+         WHERE series_id = ?
+         ORDER BY CASE WHEN series_order IS NULL THEN 1 ELSE 0 END,
+                  series_order ASC, published_at ASC, title ASC`,
+      )
+      .bind(seriesId)
+      .all<{
+        id: string;
+        slug: string;
+        title: string;
+        status: string;
+        series_order: number | null;
+        published_at: string | null;
+        updated_at: string;
+      }>();
+
+    return results.map(
+      (row): SeriesArticle => ({
+        id: row.id,
+        slug: row.slug,
+        title: row.title,
+        status: row.status === "published" ? "published" : "draft",
+        seriesOrder: row.series_order,
+        publishedAt: row.published_at,
+        updatedAt: row.updated_at,
+      }),
+    );
   }
 
   function toMedia(row: MediaRow): Media {
@@ -857,10 +962,13 @@ export function createContent(db: Database): Content {
       const slug = uniqueSlug(slugify(input.slug ?? input.title), await listSlugs());
       const status: ArticleStatus = input.status === "published" ? "published" : "draft";
       const publishedAt = status === "published" ? (input.publishedAt ?? now()) : null;
+      const seriesId = input.seriesId ?? null;
+      const seriesOrder =
+        seriesId === null ? null : (input.seriesOrder ?? (await nextSeriesOrder(seriesId)));
 
       await db
         .prepare(
-          "INSERT INTO articles (id, slug, title, description, body_mdx, body_html, status, og_image_key, category_id, published_at, meta_title, meta_description, canonical_url, noindex) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+          "INSERT INTO articles (id, slug, title, description, body_mdx, body_html, status, og_image_key, category_id, series_id, series_order, published_at, meta_title, meta_description, canonical_url, noindex) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         )
         .bind(
           id,
@@ -872,6 +980,8 @@ export function createContent(db: Database): Content {
           status,
           input.ogImageKey ?? null,
           input.categoryId ?? null,
+          seriesId,
+          seriesOrder,
           publishedAt,
           input.metaTitle?.trim() || null,
           input.metaDescription?.trim() || null,
@@ -925,6 +1035,26 @@ export function createContent(db: Database): Content {
       if (input.categoryId !== undefined) {
         sets.push("category_id = ?");
         values.push(input.categoryId);
+      }
+      if (input.seriesId !== undefined) {
+        sets.push("series_id = ?");
+        values.push(input.seriesId);
+        if (input.seriesId === null) {
+          sets.push("series_order = NULL");
+        } else {
+          const current = await getArticleById(id);
+          if (input.seriesOrder !== undefined && input.seriesOrder !== null) {
+            sets.push("series_order = ?");
+            values.push(input.seriesOrder);
+          } else if (current?.seriesId !== input.seriesId) {
+            // Joining a series without an explicit position: go to the end.
+            sets.push("series_order = ?");
+            values.push(await nextSeriesOrder(input.seriesId));
+          }
+        }
+      } else if (input.seriesOrder !== undefined) {
+        sets.push("series_order = ?");
+        values.push(input.seriesOrder);
       }
       if (input.metaTitle !== undefined) {
         sets.push("meta_title = ?");
@@ -1019,9 +1149,9 @@ export function createContent(db: Database): Content {
         .prepare(
           `INSERT INTO articles
              (id, slug, title, description, body_mdx, body_html, status, lang,
-              og_image_key, author, category_id, published_at,
+              og_image_key, author, category_id, series_id, series_order, published_at,
               meta_title, meta_description, noindex)
-           VALUES (?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, NULL, ?, ?, ?)`,
+           VALUES (?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?)`,
         )
         .bind(
           newId,
@@ -1034,6 +1164,7 @@ export function createContent(db: Database): Content {
           source.ogImageKey,
           source.author,
           source.categoryId,
+          source.seriesId,
           source.metaTitle,
           source.metaDescription,
           source.noindex ? 1 : 0,
@@ -1109,6 +1240,7 @@ export function createContent(db: Database): Content {
         documentsDraft,
         media,
         categories,
+        series,
       ] = await Promise.all([
         count("SELECT COUNT(*) AS n FROM articles WHERE status = 'published'"),
         count("SELECT COUNT(*) AS n FROM articles WHERE status = 'draft'"),
@@ -1116,6 +1248,7 @@ export function createContent(db: Database): Content {
         count("SELECT COUNT(*) AS n FROM documents WHERE status = 'draft'"),
         count("SELECT COUNT(*) AS n FROM media"),
         count("SELECT COUNT(*) AS n FROM categories"),
+        count("SELECT COUNT(*) AS n FROM series"),
       ]);
 
       const { results: months } = await db
@@ -1154,6 +1287,7 @@ export function createContent(db: Database): Content {
         documents: { published: documentsPublished, draft: documentsDraft },
         media,
         categories,
+        series,
         publicationsByMonth: months.map((row) => ({ month: row.month, count: row.n })).reverse(),
         byCategory: perCategory.map((row) => ({ id: row.id, name: row.name, count: row.n })),
         recent: recent.map(toAdminSummary),
@@ -1501,6 +1635,232 @@ export function createContent(db: Database): Content {
         .bind(id)
         .run();
       await db.prepare("DELETE FROM categories WHERE id = ?").bind(id).run();
+    },
+
+    // ── Editorial series ──────────────────────────────────────────────────
+    async listSeries() {
+      const { results } = await db
+        .prepare(
+          `SELECT id, slug, name, description, created_at, updated_at
+           FROM series
+           ORDER BY name COLLATE NOCASE ASC`,
+        )
+        .all<SeriesRow>();
+
+      const summary = new Map<string, SeriesSummary>();
+      for (const row of results) {
+        summary.set(row.id, {
+          ...toSeries(row),
+          publishedCount: 0,
+          totalCount: 0,
+          articles: [],
+        });
+      }
+
+      const { results: articles } = await db
+        .prepare(
+          `SELECT id, slug, title, status, series_order, published_at, updated_at, series_id
+           FROM articles
+           WHERE series_id IS NOT NULL`,
+        )
+        .all<{
+          id: string;
+          slug: string;
+          title: string;
+          status: string;
+          series_order: number | null;
+          published_at: string | null;
+          updated_at: string;
+          series_id: string;
+        }>();
+
+      const order = (a: SeriesArticle) =>
+        [a.seriesOrder === null ? 1 : 0, a.seriesOrder ?? 0, a.publishedAt ?? "", a.title] as const;
+
+      const grouped = new Map<string, SeriesArticle[]>();
+      for (const row of articles) {
+        const list = grouped.get(row.series_id) ?? [];
+        list.push({
+          id: row.id,
+          slug: row.slug,
+          title: row.title,
+          status: row.status === "published" ? "published" : "draft",
+          seriesOrder: row.series_order,
+          publishedAt: row.published_at,
+          updatedAt: row.updated_at,
+        });
+        grouped.set(row.series_id, list);
+      }
+
+      return results.map((row) => {
+        const entry = summary.get(row.id) as SeriesSummary;
+        const list = (grouped.get(row.id) ?? []).sort((a, b) => {
+          const [aNull, aOrder, aDate, aTitle] = order(a);
+          const [bNull, bOrder, bDate, bTitle] = order(b);
+          return (
+            aNull - bNull ||
+            aOrder - bOrder ||
+            aDate.localeCompare(bDate) ||
+            aTitle.localeCompare(bTitle)
+          );
+        });
+        entry.articles = list;
+        entry.totalCount = list.length;
+        entry.publishedCount = list.filter((article) => article.status === "published").length;
+        return entry;
+      });
+    },
+
+    getSeriesById,
+    getSeriesBySlug,
+
+    async listPublishedBySeries(seriesId) {
+      const { results } = await db
+        .prepare(
+          `SELECT a.slug, a.title, a.description, a.noindex, a.published_at, a.updated_at, a.category_id,
+                  c.slug AS category_slug, c.name AS category_name
+           FROM articles a
+           LEFT JOIN categories c ON c.id = a.category_id
+           WHERE a.status = 'published' AND a.series_id = ?
+           ORDER BY CASE WHEN a.series_order IS NULL THEN 1 ELSE 0 END,
+                    a.series_order ASC, a.published_at ASC, a.title ASC`,
+        )
+        .bind(seriesId)
+        .all<{
+          slug: string;
+          title: string;
+          description: string;
+          noindex: number;
+          published_at: string | null;
+          updated_at: string;
+          category_id: string | null;
+          category_slug: string | null;
+          category_name: string | null;
+        }>();
+
+      return results.map(
+        (row): ArticleSummary => ({
+          slug: row.slug,
+          title: row.title,
+          description: row.description,
+          publishedAt: row.published_at,
+          updatedAt: row.updated_at,
+          noindex: row.noindex === 1,
+          category:
+            row.category_id && row.category_slug && row.category_name
+              ? { id: row.category_id, slug: row.category_slug, name: row.category_name }
+              : null,
+        }),
+      );
+    },
+
+    async getSeriesNavigation(articleId) {
+      const row = await db
+        .prepare("SELECT series_id, status FROM articles WHERE id = ?")
+        .bind(articleId)
+        .first<{ series_id: string | null; status: string }>();
+      if (!row?.series_id) return null;
+
+      const series = await getSeriesById(row.series_id);
+      if (!series) return null;
+
+      const articles = await seriesArticles(row.series_id);
+      // The public page only walks published entries; the draft preview also
+      // needs to find the draft it is showing.
+      const entries =
+        row.status === "published"
+          ? articles.filter((entry) => entry.status === "published")
+          : articles;
+      const index = entries.findIndex((entry) => entry.id === articleId);
+      if (index === -1) return null;
+
+      const link = (entry: SeriesArticle) => ({ slug: entry.slug, title: entry.title });
+      return {
+        series,
+        index: index + 1,
+        total: entries.length,
+        previous: index > 0 ? link(entries[index - 1] as SeriesArticle) : null,
+        next: index < entries.length - 1 ? link(entries[index + 1] as SeriesArticle) : null,
+      };
+    },
+
+    async createSeries(input) {
+      const id = crypto.randomUUID();
+      const slug = uniqueSlug(slugify(input.slug ?? input.name), await seriesSlugs());
+      const timestamp = now();
+
+      await db
+        .prepare(
+          "INSERT INTO series (id, slug, name, description, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+        )
+        .bind(id, slug, input.name, input.description?.trim() || "", timestamp, timestamp)
+        .run();
+
+      const series = await getSeriesById(id);
+      if (!series) throw new Error(`Series not found after insert: ${id}`);
+      return series;
+    },
+
+    async updateSeries(id, input) {
+      const current = await getSeriesById(id);
+      if (!current) throw new Error(`Series not found: ${id}`);
+
+      const sets: string[] = [];
+      const values: unknown[] = [];
+      let slugRedirect: { from: string; to: string } | null = null;
+
+      if (input.name !== undefined) {
+        sets.push("name = ?");
+        values.push(input.name);
+      }
+      if (input.slug !== undefined) {
+        const base = slugify(input.slug);
+        const taken = (await seriesSlugs()).filter((slug) => slug !== current.slug);
+        const next = uniqueSlug(base, taken);
+        if (next !== current.slug) {
+          slugRedirect = { from: `/serie/${current.slug}/`, to: `/serie/${next}/` };
+        }
+        sets.push("slug = ?");
+        values.push(next);
+      }
+      if (input.description !== undefined) {
+        sets.push("description = ?");
+        values.push(input.description?.trim() || "");
+      }
+
+      if (sets.length > 0) {
+        sets.push("updated_at = ?");
+        values.push(now(), id);
+        await db
+          .prepare(`UPDATE series SET ${sets.join(", ")} WHERE id = ?`)
+          .bind(...values)
+          .run();
+      }
+
+      if (slugRedirect) {
+        await createRedirect(slugRedirect.from, slugRedirect.to);
+      }
+
+      const series = await getSeriesById(id);
+      if (!series) throw new Error(`Series not found: ${id}`);
+      return series;
+    },
+
+    async deleteSeries(id) {
+      await db
+        .prepare("UPDATE articles SET series_id = NULL, series_order = NULL WHERE series_id = ?")
+        .bind(id)
+        .run();
+      await db.prepare("DELETE FROM series WHERE id = ?").bind(id).run();
+    },
+
+    async reorderSeries(seriesId, articleIds) {
+      for (const [index, articleId] of articleIds.entries()) {
+        await db
+          .prepare("UPDATE articles SET series_order = ? WHERE id = ? AND series_id = ?")
+          .bind(index + 1, articleId, seriesId)
+          .run();
+      }
     },
 
     // ── JSON documents ────────────────────────────────────────────────────

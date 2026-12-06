@@ -17,6 +17,8 @@ import {
   conflictError,
   notFoundError,
   parseRev,
+  seriesIdIssue,
+  seriesOrderIssue,
   validationError,
 } from "../../../../lib/api";
 import { pingIndexNow } from "../../../../lib/indexnow";
@@ -31,6 +33,8 @@ interface UpdateBody {
   ogImageKey?: string | null;
   coverAlt?: string | null;
   categoryId?: string | null;
+  seriesId?: string | null;
+  seriesOrder?: number | null;
   rev?: number;
   metaTitle?: string | null;
   metaDescription?: string | null;
@@ -87,6 +91,8 @@ export const PUT: APIRoute = async ({ params, request, locals }) => {
   const problems = [
     canonicalIssue(body.canonicalUrl),
     booleanIssue(body.noindex, "noindex"),
+    seriesIdIssue(body.seriesId),
+    seriesOrderIssue(body.seriesOrder),
   ].filter((problem): problem is { path: string; message: string } => problem !== null);
   if (problems.length > 0) return validationError(problems);
 
@@ -102,6 +108,8 @@ export const PUT: APIRoute = async ({ params, request, locals }) => {
         bodyHtml: body.bodyHtml,
         ogImageKey: body.ogImageKey,
         categoryId: body.categoryId,
+        seriesId: body.seriesId,
+        seriesOrder: body.seriesOrder,
         metaTitle: body.metaTitle,
         metaDescription: body.metaDescription,
         canonicalUrl: body.canonicalUrl,

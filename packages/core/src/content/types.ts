@@ -32,6 +32,10 @@ export interface Article {
   ogImageKey: string | null;
   author: string | null;
   categoryId: string | null;
+  /** Editorial series the article belongs to, or null. */
+  seriesId: string | null;
+  /** 1-based position in the series; null sorts last. */
+  seriesOrder: number | null;
   publishedAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -94,6 +98,65 @@ export interface UpdateCategoryInput {
   position?: number;
 }
 
+/** An editorial series: articles read in order, at `/serie/<slug>/`. */
+export interface Series {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** One article of a series, in reading order. */
+export interface SeriesArticle {
+  id: string;
+  slug: string;
+  title: string;
+  status: ArticleStatus;
+  seriesOrder: number | null;
+  publishedAt: string | null;
+  updatedAt: string;
+}
+
+/** Admin listing row: a series with its counts and ordered articles. */
+export interface SeriesSummary extends Series {
+  publishedCount: number;
+  totalCount: number;
+  articles: SeriesArticle[];
+}
+
+/** Where an article sits in its series, for the previous/next navigation. */
+export interface SeriesNavigation {
+  series: Series;
+  /** 1-based position of the article among the entries considered. */
+  index: number;
+  total: number;
+  previous: { slug: string; title: string } | null;
+  next: { slug: string; title: string } | null;
+}
+
+export interface SeriesRow {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreateSeriesInput {
+  name: string;
+  slug?: string;
+  description?: string | null;
+}
+
+export interface UpdateSeriesInput {
+  name?: string;
+  slug?: string;
+  description?: string | null;
+}
+
 /** Admin listing row: includes drafts and status. */
 export interface AdminArticleSummary {
   id: string;
@@ -141,6 +204,8 @@ export interface CreateArticleInput {
   publishedAt?: string | null;
   ogImageKey?: string | null;
   categoryId?: string | null;
+  seriesId?: string | null;
+  seriesOrder?: number | null;
   metaTitle?: string | null;
   metaDescription?: string | null;
   canonicalUrl?: string | null;
@@ -155,6 +220,8 @@ export interface UpdateArticleInput {
   bodyHtml?: string;
   ogImageKey?: string | null;
   categoryId?: string | null;
+  seriesId?: string | null;
+  seriesOrder?: number | null;
   metaTitle?: string | null;
   metaDescription?: string | null;
   canonicalUrl?: string | null;
@@ -299,6 +366,8 @@ export interface ArticleRow {
   og_image_key: string | null;
   author: string | null;
   category_id: string | null;
+  series_id: string | null;
+  series_order: number | null;
   published_at: string | null;
   created_at: string;
   updated_at: string;

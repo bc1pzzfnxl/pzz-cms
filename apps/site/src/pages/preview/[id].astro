@@ -22,6 +22,7 @@ if (!article) {
 
 const cover = article?.ogImageKey ? await content.getMediaByKey(article.ogImageKey) : null;
 const category = article?.categoryId ? await content.getCategoryById(article.categoryId) : null;
+const seriesNav = article ? await content.getSeriesNavigation(article.id) : null;
 const coverSrcSet =
   article?.ogImageKey && cover?.width ? mediaSrcSet(article.ogImageKey, cover.width) : null;
 const image = article?.ogImageKey
@@ -44,6 +45,7 @@ const image = article?.ogImageKey
                 article={article}
                 cover={cover}
                 category={category}
+                seriesNav={seriesNav}
                 content={content}
                 preview
             />

@@ -10,9 +10,10 @@ import { strToU8, zipSync } from "fflate";
  */
 export const GET: APIRoute = async () => {
   const content = createContent(env.DB);
-  const [articles, categories, media] = await Promise.all([
+  const [articles, categories, series, media] = await Promise.all([
     content.listArticles(),
     content.listCategories(),
+    content.listSeries(),
     content.listMedia(),
   ]);
 
@@ -33,6 +34,8 @@ export const GET: APIRoute = async () => {
       imageKey: article.ogImageKey,
       imageAlt: cover?.alt ?? null,
       category: categories.find((category) => category.id === article.categoryId)?.slug ?? null,
+      series: series.find((entry) => entry.id === article.seriesId)?.slug ?? null,
+      seriesOrder: article.seriesOrder,
       metaTitle: article.metaTitle,
       metaDescription: article.metaDescription,
       canonicalUrl: article.canonicalUrl,
@@ -47,6 +50,15 @@ export const GET: APIRoute = async () => {
       name: category.name,
       description: category.description,
       position: category.position,
+    })),
+    null,
+    2,
+  )}\n`;
+  files["content/series.json"] = `${JSON.stringify(
+    series.map((entry) => ({
+      slug: entry.slug,
+      name: entry.name,
+      description: entry.description,
     })),
     null,
     2,

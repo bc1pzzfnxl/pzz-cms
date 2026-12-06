@@ -13,6 +13,7 @@ screen map and the conventions the UI follows.
 | `/admin/new/`        | New article editor                                |
 | `/admin/[id]/`       | Article editor: content, SEO, cover, history      |
 | `/admin/categories/` | Category CRUD with inline rename                  |
+| `/admin/series/`     | Series CRUD, ordered articles, reorder controls   |
 | `/admin/documents/`  | JSON document list and editor                     |
 | `/admin/files/`      | Markdown import, content files, Git mirror        |
 | `/admin/media/`      | Upload, WebP conversion, copy URL/Markdown        |
@@ -44,6 +45,9 @@ screen map and the conventions the UI follows.
   and URLs use `break-all`.
 - **Dark mode.** Colours come from the shadcn tokens in
   `apps/cms/src/styles/admin.css`. Never hardcode a hex value in a component.
+- **Ordering.** Series reordering uses explicit `↑`/`↓` buttons with named
+  accessible labels, not drag-and-drop: it stays keyboard operable and the e2e
+  test can target each move.
 - **Cache.** The admin is localhost-only. There is no auth; do not add one
   without an ADR.
 

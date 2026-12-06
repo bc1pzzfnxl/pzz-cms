@@ -9,7 +9,7 @@ const id = Astro.params.id ?? "new";
 
 const article = id === "new" ? null : await content.getArticleById(id);
 const site = await content.getSite();
-const categories = await content.listCategories();
+const [categories, series] = await Promise.all([content.listCategories(), content.listSeries()]);
 const cover = article?.ogImageKey ? await content.getMediaByKey(article.ogImageKey) : null;
 
 if (id !== "new" && !article) {
@@ -27,6 +27,8 @@ const initial = article
       ogImageKey: article.ogImageKey,
       coverAlt: cover?.alt ?? null,
       categoryId: article.categoryId,
+      seriesId: article.seriesId,
+      seriesOrder: article.seriesOrder,
       createdAt: article.createdAt,
       updatedAt: article.updatedAt,
       rev: article.rev,
@@ -52,6 +54,7 @@ const initial = article
                 client:only="react"
                 initial={initial}
                 categories={categories.map((category) => ({ id: category.id, name: category.name }))}
+                series={series.map((entry) => ({ id: entry.id, name: entry.name }))}
                 siteUrl={site.url}
             />
         )

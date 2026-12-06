@@ -1,0 +1,192 @@
+---
+import { env } from "cloudflare:workers";
+import { createContent } from "@pzz-cms/core";
+import MainLayout from "../../layouts/MainLayout.astro";
+import { absoluteUrl, breadcrumbSchema, collectionPageSchema } from "@pzz-cms/core";
+
+const content = createContent(env.DB);
+const slug = Astro.params.slug ?? "";
+const series = await content.getSeriesBySlug(slug);
+
+if (!series) {
+  const redirect = await content.getRedirect(Astro.url.pathname);
+  if (redirect) {
+    await content.recordRedirectHit(redirect.fromPath);
+    return Astro.redirect(redirect.toPath, 301);
+  }
+  Astro.response.status = 404;
+}
+
+const posts = series ? await content.listPublishedBySeries(series.id) : [];
+const description =
+  series?.description.trim() ||
+  (series ? `Articles de la série ${series.name}, à lire dans l'ordre.` : "Série introuvable.");
+const url = absoluteUrl(Astro.locals.site.url, `/serie/${slug}/`);
+
+const schemas = series
+  ? [
+      breadcrumbSchema(Astro.locals.site, series.name, url),
+      collectionPageSchema({
+        name: series.name,
+        description,
+        url,
+        locale: Astro.locals.site.locale,
+        articles: posts.map((post) => ({
+          title: post.title,
+          url: absoluteUrl(Astro.locals.site.url, `/${post.slug}/`),
+        })),
+      }),
+    ]
+  : [];
+
+const formatDate = (dateStr?: string | null) => {
+  if (!dateStr) return "";
+  const date = new Date(dateStr);
+  return Number.isNaN(date.getTime())
+    ? dateStr
+    : new Intl.DateTimeFormat(Astro.locals.site.locale, {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      }).format(date);
+};
+---
+
+<MainLayout
+    title={series?.name ?? "Série introuvable"}
+    description={description}
+>
+    {schemas.map((schema) => (
+        <script type="application/ld+json" is:inline set:html={JSON.stringify(schema)} />
+    ))}
+    <article class="series-page">
+        <nav class="series-breadcrumb" aria-label="Fil d'Ariane">
+            <a href="/">Accueil</a>
+            <span aria-hidden="true">/</span>
+            <span>{series?.name ?? "Série"}</span>
+        </nav>
+
+        {
+            series ? (
+                <>
+                    <h1>{series.name}</h1>
+                    <p class="series-description">{description}</p>
+                    {posts.length > 0 ? (
+                        <ol class="series-list">
+                            {posts.map((post, index) => (
+                                <li class="series-item">
+                                    <span class="series-index" aria-hidden="true">{index + 1}</span>
+                                    <div class="series-body">
+                                        <a class="series-link" href={`/${post.slug}/`}>
+                                            <span class="series-title">{post.title}</span>
+                                            <time datetime={post.publishedAt ?? undefined}>
+                                                {formatDate(post.publishedAt)}
+                                            </time>
+                                        </a>
+                                        {post.description && (
+                                            <p class="series-excerpt">{post.description}</p>
+                                        )}
+                                    </div>
+                                </li>
+                            ))}
+                        </ol>
+                    ) : (
+                        <p class="series-empty">Aucun article publié dans cette série.</p>
+                    )}
+                </>
+            ) : (
+                <>
+                    <h1>Série introuvable</h1>
+                    <p>Cette série n'existe pas ou a été supprimée.</p>
+                    <a href="/" class="back-link">← Retour à l'accueil</a>
+                </>
+            )
+        }
+    </article>
+
+    <style>
+        .series-breadcrumb {
+            font-size: 0.85rem;
+            color: #6b7280;
+            margin-bottom: 1.5rem;
+            display: flex;
+            gap: 0.45rem;
+            align-items: center;
+        }
+        .series-breadcrumb a {
+            color: inherit;
+        }
+        .series-description {
+            color: #4b5563;
+            margin-top: 0.5rem;
+            margin-bottom: 2.5rem;
+        }
+        .series-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+        .series-item {
+            display: flex;
+            gap: 1rem;
+            padding: 1.25rem 0;
+            border-bottom: 1px solid #f3f4f6;
+        }
+        .series-index {
+            flex: 0 0 auto;
+            width: 2rem;
+            height: 2rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid #e5e7eb;
+            border-radius: 999px;
+            font-size: 0.8rem;
+            color: #6b7280;
+        }
+        .series-body {
+            min-width: 0;
+            flex: 1;
+        }
+        .series-link {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 1rem;
+            text-decoration: none;
+        }
+        .series-title {
+            font-size: 1.05rem;
+            color: #111827;
+        }
+        .series-link time {
+            font-size: 0.8rem;
+            color: #9ca3af;
+            white-space: nowrap;
+        }
+        .series-excerpt {
+            margin: 0.4rem 0 0;
+            font-size: 0.9rem;
+            color: #6b7280;
+        }
+        .series-empty {
+            color: #6b7280;
+        }
+        html.dark-mode .series-breadcrumb,
+        html.dark-mode .series-description,
+        html.dark-mode .series-excerpt,
+        html.dark-mode .series-empty,
+        html.dark-mode .series-index {
+            color: #9ca3af;
+        }
+        html.dark-mode .series-title {
+            color: #f9fafb;
+        }
+        html.dark-mode .series-item {
+            border-bottom-color: #27272a;
+        }
+        html.dark-mode .series-index {
+            border-color: #3f3f46;
+        }
+    </style>
+</MainLayout>

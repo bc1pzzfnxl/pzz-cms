@@ -13,6 +13,7 @@ export const GET: APIRoute = async ({ locals }) => {
     (document) => document.status === "published",
   );
   const categories = await content.listCategories();
+  const series = await content.listSeries();
 
   const categoryEntries = categories
     .map((category) => {
@@ -24,6 +25,21 @@ export const GET: APIRoute = async ({ locals }) => {
         .at(-1);
       return {
         loc: absoluteUrl(locals.site.url, `/categorie/${category.slug}/`),
+        lastmod: lastmod ?? null,
+      };
+    })
+    .filter((entry): entry is { loc: string; lastmod: string | null } => entry !== null);
+
+  const seriesEntries = series
+    .map((entry) => {
+      const published = entry.articles.filter((article) => article.status === "published");
+      if (published.length === 0) return null;
+      const lastmod = published
+        .map((article) => article.updatedAt)
+        .sort()
+        .at(-1);
+      return {
+        loc: absoluteUrl(locals.site.url, `/serie/${entry.slug}/`),
         lastmod: lastmod ?? null,
       };
     })
@@ -41,6 +57,7 @@ export const GET: APIRoute = async ({ locals }) => {
       lastmod: document.updatedAt,
     })),
     ...categoryEntries,
+    ...seriesEntries,
   ];
 
   const body = [
