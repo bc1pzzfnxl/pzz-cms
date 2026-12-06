@@ -54,6 +54,10 @@ screen map and the conventions the UI follows.
   picker; typing `/` in an empty block opens it. Templates live in
   `apps/cms/src/lib/insert-templates.ts`: one per registered component, valid
   MDX, with placeholder text the author replaces.
+- **Remote mode.** `admin:prod` serves the admin through Wrangler's remote proxy.
+  `/admin/api/environment/` reports `remote: true`, the layout shows a production
+  banner, and the CMS e2e's global setup refuses that target. The suite creates
+  and deletes content; it only runs on the local stack.
 - **Cache.** The admin is localhost-only. There is no auth; do not add one
   without an ADR.
 

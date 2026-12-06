@@ -30,6 +30,7 @@ export default defineConfig({
     {
       name: "cms",
       testDir: "./tests/cms",
+      globalSetup: "./tests/cms/global-setup.ts",
       use: {
         baseURL: process.env.PLAYWRIGHT_CMS_BASE_URL ?? "http://127.0.0.1:8788",
         trace: "on-first-retry",
