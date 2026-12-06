@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { gotoPublic, publicRequest } from "../helpers";
+import { gotoPublic, publicRequest, waitForHydration } from "../helpers";
 
 /** Save a new article and return the editor URL once the app navigates to it. */
 async function saveNewArticle(page: Page): Promise<string> {
@@ -150,6 +150,35 @@ test("publishes several drafts at once", async ({ page }) => {
 
   await expect(page.getByRole("row", { name: /Bulk A/ })).toContainText("published");
   await expect(page.getByRole("row", { name: /Bulk B/ })).toContainText("published");
+});
+
+test("deletes selected articles after confirmation", async ({ page }) => {
+  const ids: string[] = [];
+  for (const title of ["Bulk delete A", "Bulk delete B"]) {
+    const created = await page.request.post("/admin/api/articles/", { data: { title } });
+    expect(created.status()).toBe(201);
+    const article = (await created.json()) as { id: string };
+    ids.push(article.id);
+  }
+
+  try {
+    await page.goto("/admin/articles/");
+    await waitForHydration(page);
+    await page.getByRole("checkbox", { name: "Select Bulk delete A" }).check();
+    await page.getByRole("checkbox", { name: "Select Bulk delete B" }).check();
+
+    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(page.getByRole("alertdialog")).toContainText("Delete 2 articles?");
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    await expect(page.getByRole("row", { name: /Bulk delete A/ })).toBeVisible();
+
+    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    await page.getByRole("button", { name: "Delete 2 articles" }).click();
+    await expect(page.getByRole("row", { name: /Bulk delete A/ })).toHaveCount(0);
+  } finally {
+    await page.request.post("/admin/api/articles/bulk/", { data: { action: "delete", ids } });
+  }
 });
 
 test("duplicates an article as a draft", async ({ page }) => {

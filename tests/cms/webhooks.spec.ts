@@ -75,6 +75,12 @@ test("creates a webhook from the form and lists it", async ({ page }) => {
     await expect(page.getByText("secret: 12345678")).toBeVisible();
     await page.getByRole("button", { name: "Hide" }).first().click();
     await expect(page.getByText("secret: ••••••••")).toBeVisible();
+
+    const card = page.locator("[data-hook]").filter({ hasText: "UI hook" });
+    await card.getByRole("button", { name: "Delete" }).click();
+    await expect(page.getByRole("alertdialog")).toContainText("Delete this webhook");
+    await page.getByRole("button", { name: "Delete webhook" }).click();
+    await expect(page.getByText("UI hook")).toHaveCount(0);
   } finally {
     const hooks = (await (await page.request.get("/admin/api/webhooks/")).json()) as {
       id: string;
