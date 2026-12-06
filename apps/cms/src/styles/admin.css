@@ -197,6 +197,14 @@
 .btn-ghost:hover {
   @apply bg-accent;
 }
+.btn-ghost.text-destructive,
+.btn-outline.text-destructive {
+  color: var(--destructive);
+}
+.btn-ghost.text-destructive:hover,
+.btn-outline.text-destructive:hover {
+  background: color-mix(in oklch, var(--destructive) 8%, transparent);
+}
 .btn-sm {
   @apply h-[30px] px-2.5 text-[12.5px];
 }
@@ -205,33 +213,14 @@
 }
 @media (max-width: 767px) {
   .mobile-hide {
-    display: none !important;
+    display: none;
   }
 }
 .badge {
   @apply inline-flex items-center gap-1 rounded-full border border-transparent px-2.5 py-[2px] text-xs font-medium whitespace-nowrap;
 }
-.badge-published {
-  background: oklch(0.95 0.05 155);
-  color: oklch(0.38 0.09 155);
-}
-.dark .badge-published {
-  background: oklch(0.35 0.07 155 / 40%);
-  color: oklch(0.8 0.1 155);
-}
-.badge-draft {
-  @apply bg-muted text-muted-foreground;
-}
 .badge-cat {
   @apply border-border text-muted-foreground;
-}
-.badge-warn {
-  background: oklch(0.96 0.05 85);
-  color: oklch(0.42 0.09 65);
-}
-.dark .badge-warn {
-  background: oklch(0.38 0.06 75 / 45%);
-  color: oklch(0.83 0.09 80);
 }
 .nav-item {
   @apply flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-sidebar-foreground;
@@ -248,6 +237,15 @@
 }
 .field-label {
   @apply mb-1.5 block text-[13px] font-medium;
+}
+.field-help {
+  @apply mt-1 text-xs text-muted-foreground;
+}
+.field-error {
+  @apply mt-1 text-xs text-destructive;
+}
+input[type="checkbox"] {
+  accent-color: var(--primary);
 }
 .input,
 .select,
