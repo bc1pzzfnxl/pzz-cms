@@ -23,6 +23,7 @@ The public site is deployed on Workers; the admin runs on your machine; content 
 [Getting started](./docs/getting-started.md) ·
 [Deployment](./docs/deployment.md) ·
 [Architecture](./docs/spec/split-site-cms.md) ·
+[Admin UI](./docs/admin-ui.md) ·
 [Contributing](./CONTRIBUTING.md)
 
 </div>
@@ -31,7 +32,7 @@ The public site is deployed on Workers; the admin runs on your machine; content 
 
 ## Why pzz-cms
 
-- **The admin is never deployed.** The public Worker serves the site only: no admin routes, no login form, no session store, no secrets in production. The CMS runs on `localhost` and writes straight to D1/R2, which is the whole security boundary.
+- **The admin is never deployed.** The public Worker serves the site only: no admin routes, no login form, no session store, no secrets in production. The CMS runs on `localhost` against local D1/R2 by default, or against production D1/R2 with the explicit `admin:prod` command; localhost is the security boundary.
 - **One content seam.** `packages/core/src/content` is the only module that talks to D1: pages, RSS, sitemap, admin and scripts all go through it.
 - **Compiled at save time.** MDX is rendered to HTML when you save, so the Worker serves static HTML and the article body carries no MDX compiler.
 - **Batteries included.** Sitemap, RSS, JSON Feed, `llms.txt`, `llms-full.txt`, per-article Markdown, canonical URLs, Open Graph, JSON-LD (`BlogPosting`, `BreadcrumbList`, `Person`, `CollectionPage`), 301 redirects on slug changes, table of contents, reading typography.
@@ -49,7 +50,9 @@ Saving an article writes finished HTML, so the Worker never sees MDX:
 
 ## Architecture
 
-Two planes share one database: the admin writes, the Worker reads.
+Two planes share one schema: the admin writes, the Worker reads. The admin's
+default target is a local D1/R2 under `.wrangler/state`; `admin:prod` points it
+at the deployment's resources instead.
 
 ```
 YOUR MACHINE                         CLOUDFLARE
@@ -65,11 +68,11 @@ YOUR MACHINE                         CLOUDFLARE
     └──────────────────────────────────────────────────┘
 ```
 
-| Package                           | Role                                                                                        |
-| --------------------------------- | ------------------------------------------------------------------------------------------- |
-| `apps/site` (`@pzz-cms/site`)     | The public site. The **only deployable app**.                                               |
-| `apps/cms` (`@pzz-cms/cms`)       | The admin. **Never deployed**: it runs locally and writes directly to the production D1/R2. |
-| `packages/core` (`@pzz-cms/core`) | The content module, helpers, pure styles and MDX components.                                |
+| Package                           | Role                                                                                                                  |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `apps/site` (`@pzz-cms/site`)     | The public site. The **only deployable app**.                                                                         |
+| `apps/cms` (`@pzz-cms/cms`)       | The admin. **Never deployed**: it runs locally against local D1/R2 by default, or production D1/R2 with `admin:prod`. |
+| `packages/core` (`@pzz-cms/core`) | The content module, helpers, pure styles and MDX components.                                                          |
 
 Read [`docs/spec/split-site-cms.md`](./docs/spec/split-site-cms.md) for the layout and [`docs/adr/0008-split-site-cms.md`](./docs/adr/0008-split-site-cms.md) for the decision.
 
@@ -83,8 +86,8 @@ Read [`docs/spec/split-site-cms.md`](./docs/spec/split-site-cms.md) for the layo
 | **Appearance**  | Background, text, headings, muted, borders and links — per light/dark mode, with a lorem-ipsum preview                                                                                                                                                                                                |
 | **SEO**         | Per-article meta title/description, canonical and `noindex`; sitemap, RSS, JSON Feed, `llms.txt`, `llms-full.txt`, `<slug>.md`, Open Graph, Twitter cards, JSON-LD, breadcrumbs, TOC                                                                                                                  |
 | **Performance** | Server-side rendering, subsetted self-hosted fonts, no client-side framework on public pages                                                                                                                                                                                                          |
-| **Operations**  | D1 migrations, `content:sync` / `content:import` / `content:watch` (file-driven authoring), `export`, `media:gc`, `migrate` importer, parity checker, signed webhooks, IndexNow                                                                                                                       |     |
-| **Quality**     | Biome, strict TypeScript, Vitest, Playwright, CI, dependency audit, AST content lint and link checker                                                                                                                                                                                                 |     |
+| **Operations**  | D1 migrations, `content:sync` / `content:import` / `content:watch` (file-driven authoring), `export`, `media:gc`, `migrate` importer, parity checker, signed webhooks, IndexNow                                                                                                                       |
+| **Quality**     | Biome, strict TypeScript, Vitest, Playwright, CI, dependency audit, AST content lint and link checker                                                                                                                                                                                                 |
 
 ## Quick start
 

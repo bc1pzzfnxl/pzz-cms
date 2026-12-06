@@ -77,7 +77,8 @@ The admin exports its own data, independently of Git and R2:
   `README.md`.
 
 The Overview page has an **Export** button for the zip. From a terminal, with
-the CMS running (`bun run dev:cms`):
+the admin running (`bun run dev:cms` for local content, `bun run admin:prod`
+for production content):
 
 ```bash
 bun run export                 # writes pzz-export-YYYY-MM-DD.zip

@@ -4,15 +4,18 @@
 
 ```bash
 bun install
-bun run dev            # public site, local D1
-bun run dev:cms        # admin against production D1/R2
+bun run dev            # site + admin, local D1/R2
+bun run dev:cms        # local admin only
+bun run admin:prod     # admin against production D1/R2 (explicit)
 ```
 
 Bun is the only supported package manager. Do not use npm, pnpm or Yarn.
+The dev workers need Node.js: `wrangler dev` cannot run under Bun.
 
 The CMS is local-only and unauthenticated; the public site has no admin
 routes. See [`docs/spec/split-site-cms.md`](./docs/spec/split-site-cms.md) for
-the app layout.
+the app layout and [`docs/admin-ui.md`](./docs/admin-ui.md) for the admin
+screens and conventions.
 
 ## Before you push
 
@@ -21,9 +24,12 @@ same checks by hand:
 
 ```bash
 bun run check
+bun run e2e:cms   # CMS e2e from a clean local D1/R2
 ```
 
-A change is done only when its checks pass (typecheck, lint, tests).
+A change is done only when its checks pass (typecheck, lint, tests). For a
+change that touches `apps/cms`, run `bun run e2e:cms` as well; it refuses to
+start while `bun run dev` is running.
 
 ## Template vs deployment
 
@@ -49,7 +55,7 @@ Branches: `feat/<slug>`, `fix/<slug>`, `chore/<slug>`.
 1. Branch from `main`.
 2. Run `bun run check` (or let the pre-commit hook do it).
 3. Open the pull request against `main`; CI runs lint, typecheck, unit tests,
-   both builds and the end-to-end suite.
+   both builds, the site e2e and the CMS e2e.
 4. Merge with a squash merge, so `main` keeps one commit per change.
 
 ## Code style
@@ -63,5 +69,5 @@ Branches: `feat/<slug>`, `fix/<slug>`, `chore/<slug>`.
 ## Data policy
 
 Never commit an article, Markdown content, image, database dump or secret. The
-repository is public and holds code only. Local content lives in D1 and in
-`.dev.vars` (gitignored).
+repository is public and holds code only. Local content lives in D1/R2 and the
+throwaway `.wrangler/state` directory (gitignored).

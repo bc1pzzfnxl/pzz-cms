@@ -36,6 +36,7 @@ bun run build:site     # the only deployable build
 bun run deploy:dry     # deploy checks + build, no upload
 bun run deploy         # guarded site deploy + verify
 bun run build:cms      # admin build, verification only
+bun run e2e:cms        # clean local CMS e2e (resets D1/R2, then clears)
 bun run check          # Biome + typecheck (both apps) + Vitest
 bunx wrangler <cmd>    # one-shot wrangler commands (d1, r2, migrations, deploy)
 ```
@@ -70,7 +71,9 @@ available on your `PATH`; `scripts/dev-cms.ts` drives wrangler with it.
   `node_modules/@ui-sdk/react/docs/core.md` by heading and read `rendering.md`
   next to it. The admin primitives live in `apps/cms/src/components/ui` and the
   adapted Spectrum source in `apps/cms/src/components/spectrumui`.
-- A change is done only when `bun run check` passes.
+- A change is done only when `bun run check` passes. For a CMS UI change, also
+  run `bun run e2e:cms`; the axe and 320 px tests live in `tests/cms`. Admin
+  conventions are recorded in `docs/admin-ui.md`.
 
 ## Architecture
 

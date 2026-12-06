@@ -26,7 +26,7 @@ and `packages/core` (shared) — see ADR 0008 and `docs/spec/split-site-cms.md`.
 | SEO               | Modules from `skill-seo-astro` are added one by one. The blog layout is not overwritten.                                                                        |
 | Linting and hooks | Biome (lint and format), TypeScript `strict`, Husky + lint-staged on pre-commit, GitHub Actions CI.                                                             |
 | Commits           | Conventional Commits. Branches `feat/…`, `fix/…`, `chore/…`.                                                                                                    |
-| Tests             | Vitest (unit), Playwright (E2E: `site` and `cms` projects, run in CI on workerd), parity script against the blog's sitemap.                                     |
+| Tests             | Vitest (unit), Playwright (E2E: `site` and `cms` projects, axe WCAG A/AA in light/dark, run in CI on workerd), parity script against the blog's sitemap.        |
 | Out of scope      | openSEO, DataForSEO, Raspberry Pi hosting (later), translation plugin (v2), design overhaul (after migration).                                                  |
 
 ## 2. Data policy (public vs private)
@@ -35,7 +35,8 @@ The CMS repo is public, so the following rules apply from P0:
 
 - No article, Markdown file, image or D1 data is committed to `pzz-cms`. Test fixtures are synthetic.
 - The migration script (P6) reads the blog's Markdown **locally**, at runtime, and writes to D1. It never copies content into the repo.
-- Secrets (Cloudflare API tokens, Access policies with personal emails, `.dev.vars`) are never committed. They are listed in `.gitignore`.
+- Secrets (Cloudflare API tokens, `.dev.vars`) are never committed. They are
+  listed in `.gitignore`.
 - `wrangler.jsonc` in the public repo is a template: the D1 and R2 IDs are placeholders, filled per deployment.
 - The blog's private repo keeps the articles. When the CMS code lands there (P7), the articles are untouched.
 
@@ -53,13 +54,14 @@ The CMS repo is public, so the following rules apply from P0:
 
 Checked on this machine:
 
-| Tool              | Status                                                        | How to run                       |
-| ----------------- | ------------------------------------------------------------- | -------------------------------- |
-| Bun               | Installed                                                     | `bun install`, `bun run`, `bunx` |
-| Git               | Installed (2.47.3)                                            | —                                |
-| GitHub CLI (`gh`) | Installed (2.102.0)                                           | Repo creation, PRs, CI           |
-| Wrangler          | Global binary needs `node`, not installed. Works through Bun. | `bunx wrangler`                  |
-| Node / npm / pnpm | Not installed, not used (see AGENTS.md)                       | —                                |
+| Tool              | Status                                      | How to run                       |
+| ----------------- | ------------------------------------------- | -------------------------------- |
+| Bun               | Installed (1.4.4)                           | `bun install`, `bun run`, `bunx` |
+| Git               | Installed (2.47.3)                          | —                                |
+| GitHub CLI (`gh`) | Installed (2.103.3)                         | Repo creation, PRs, CI           |
+| Node.js           | Installed (v26); required by `wrangler dev` | Driver for `bun run dev`         |
+| Wrangler          | Project dev dependency                      | `bunx wrangler`                  |
+| npm / pnpm / npx  | Not used (see AGENTS.md)                    | —                                |
 
 Tools to add (all through Bun):
 
@@ -83,20 +85,14 @@ Not needed for the MVP: `pnpm`, `npx` (replaced by `bunx`), the openSEO stack, a
 
 ### Environment note
 
-`astro dev` and `astro preview` run the Cloudflare Vite plugin on the real
-`workerd` runtime (Astro 6). In this sandbox, `workerd` accepts connections but
-never answers, and `astro dev` fails with `ECONNREFUSED` on a loopback fetch.
-Plain loopback works (verified with `Bun.serve`), so this is a sandbox
-limitation, not a code problem.
+`wrangler dev` must run under Node: Bun's `fetch()` ignores the undici
+dispatcher that Miniflare's dev proxy relies on (bun #39247). `bun run dev`
+therefore drives the two local Workers through `node`. Plain Bun is enough for
+scripts, builds, unit tests and Playwright.
 
-Note (2026-10): under old Bun (1.4.x), `bunx wrangler dev` cannot serve
-requests (undici dispatcher, bun issue 39247). CI uses `bun: latest`.
-
-Resolved by CI: the `Runtime smoke test (workerd)` job in `.github/workflows/ci.yml`
-boots the built Worker on GitHub Actions and checks that `/` (200), an unknown
-route (404) and `/sitemap-index.xml` (200) answer. `workerd` runs fine there.
-Runtime verification therefore happens in CI, not locally. On a normal machine,
-`bun run dev` works as usual.
+CI still boots the built Worker on GitHub Actions and runs the site runtime
+smoke test there. Local development uses the same built Worker through
+`wrangler dev`; no Cloudflare account is involved in local mode.
 
 ## 5. Skills check
 
@@ -109,13 +105,13 @@ Runtime verification therefore happens in CI, not locally. On a normal machine,
 | `shadscan`                    | UI audit (mobile layout, responsive) before the swap                                                                                                                                                                  | P7            |
 | `tdd`                         | Test-first for slugs, redirects, D1 reads and writes                                                                                                                                                                  | P1 to P3      |
 | `setup-pre-commit`            | Husky, lint-staged, typecheck, tests                                                                                                                                                                                  | P0            |
-| `domain-modeling`             | `GLOSSARY.md` and ADRs for hard-to-reverse decisions (D1 as source of truth, Workers, Cloudflare Access, public repo)                                                                                                 | P0            |
+| `domain-modeling`             | `GLOSSARY.md` and ADRs for hard-to-reverse decisions (D1 as source of truth, Workers, local-only admin, public repo)                                                                                                  | P0            |
 | `codebase-design`             | Deep modules: a content module with a small interface (`getArticle`, `listPublished`, `saveDraft`, `publish`) hiding D1                                                                                               | P1            |
 | `writing-for-agents`          | Repo-level `AGENTS.md` for pzz-cms                                                                                                                                                                                    | P0            |
 | `writing-guidelines`          | Review of docs and article prose                                                                                                                                                                                      | P7            |
 | `code-review`                 | Review of the `feat/cms` branch against standards and plan                                                                                                                                                            | P7            |
 | `pr`                          | PR body for `feat/cms`                                                                                                                                                                                                | P7            |
-| `wizard`                      | Steps only you can do: Cloudflare Access setup, Search Console ownership, DNS switch                                                                                                                                  | P2, P7        |
+| `wizard`                      | Steps only you can do: Cloudflare resources, Search Console ownership, DNS switch                                                                                                                                     | P2, P7        |
 | `numbers`                     | Animated counters as MDX components (stats in articles)                                                                                                                                                               | P8 (optional) |
 | `kugiri`                      | Word-by-word or typewriter text reveal, scroll text as MDX components                                                                                                                                                 | Dropped       |
 | `env-style`                   | Favicon for local dev environments                                                                                                                                                                                    | P0 (optional) |
@@ -126,7 +122,7 @@ Not used:
 
 | Skill                                                           | Reason                                                                                      |
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `voidauth`                                                      | Replaced by Cloudflare Access.                                                              |
+| `voidauth`                                                      | Rejected: the local-only admin has no auth.                                                 |
 | `deploy-to-vercel`, `vercel-cli-with-tokens`, `vercel-optimize` | The project deploys to Cloudflare.                                                          |
 | `svgl`                                                          | No brand logos needed for the MVP.                                                          |
 | `shieldcn`                                                      | README badges, after the first release (the repo is public, so badges will be useful then). |
@@ -183,8 +179,14 @@ Notes from the build:
 
 ### P2 — Admin — DONE
 
-- `/admin` protected: Cloudflare Access at P2, replaced by in-app password auth in P2b. **Done:** a self-hosted app on the deployment domain, with the owner account created at `/admin/setup`.
-- The staging Worker (`your-worker.workers.dev`) stays **open** on purpose: CI runs Playwright against it. Protect it with an Access service token if needed.
+> **Historical note (superseded by ADR 0008):** the admin was later split into
+> `apps/cms`, made local-only and stripped of all auth. The Cloudflare
+> Access/password paragraphs in P2 and P2b below describe the earlier
+> deployed-admin design, not the current app.
+
+- Historical: `/admin` was protected by Cloudflare Access at P2, then by in-app
+  password auth in P2b. The admin later left the deployment entirely (ADR 0008).
+- The staging Worker was open on purpose so CI could run Playwright against it.
 - MDXEditor with mdxcn components. Draft and published states.
 - **Exit:** create, edit and publish an article end to end (Playwright).
 
@@ -208,7 +210,10 @@ Notes from the build:
   tests.
 - E2E: create, publish and read back an article; a draft stays 404.
 
-### P2b — Authentication — DONE
+### P2b — Authentication — REMOVED (ADR 0008)
+
+> Historical: the auth stack described here was removed with the site/CMS split.
+> `apps/cms` has no auth and runs on localhost only.
 
 - Password auth (Better Auth) behind a small auth seam (`AuthProvider`).
 - **Exit:** the admin is protected in-app; the owner signs in with a password;
@@ -282,7 +287,7 @@ Notes from the build:
   limit is the hard stop (README, "R2 cost control").
 - Two Astro gotchas, both load-bearing:
   - Page URLs are canonical with a trailing slash; `trailingSlash` is
-    `"ignore"` so the auth API is not redirected, and middleware 301s page URLs.
+    `"ignore"` so API routes are not redirected, and middleware 301s page URLs.
     The media route accepts `/media/<key>/` and strips the trailing slash.
   - Astro's CSRF guard rejects cross-origin form POSTs; callers must send a
     same-origin `Origin` header (the browser does).
@@ -342,9 +347,9 @@ Done:
 - Deployed manually to the existing blog Worker. **No DNS change**: the domain
   already pointed there, so nothing was lost.
 - Verified on production: the 5 original URLs return 200 with JSON-LD;
-  `/admin/` now redirects to the in-app login (Cloudflare Access at the time);
-  `/sitemap.xml` and `/rss.xml` return 200; parity between staging and
-  production is OK.
+  `/admin/` disappeared from production after the split (the local admin is
+  `apps/cms`, ADR 0008); `/sitemap.xml` and `/rss.xml` return 200; parity
+  between staging and production is OK.
 - **Follow-up resolved:** the Cloudflare "Workers Builds" integration on the blog
   repo now succeeds. It needed the `BUN_VERSION` build variable (`1.4.3`): the
   build image ships Bun 1.2, which cannot read the `bun.lock` lockfile
@@ -452,10 +457,13 @@ The editor preview now renders the same compiled HTML as the published page
 
 1. **License.** MIT is in place.
 2. **Repo creation.** Done: `pzz-cms` is public.
-3. **Authentication (P2b).** Done: in-app password auth (ADR 0007); Cloudflare Access remains an optional adapter.
+3. **Authentication.** Removed by ADR 0008: the admin is local-only, no auth.
+   Cloudflare Access and the password stack are historical (ADRs 0003/0007
+   superseded).
 4. **Hosting on Raspberry Pi.** Not part of this plan. Revisit after P7.
 5. **Blog transition (P7).** Done.
-6. **App-level auth — DONE (ADR 0007).** Password auth behind a provider seam; `access` kept as an option. See "P2b — Authentication".
+6. **App-level auth — REMOVED (ADR 0008).** The admin is local-only and has no
+   auth. Password/Access code is no longer in the tree.
 
 ## 8. Repository layout (target)
 
@@ -478,7 +486,6 @@ pzz-cms/
 ├── packages/
 │   └── core/              # @pzz-cms/core — content module + libs + MDX components
 ├── tests/                 # unit (Vitest) and E2E (Playwright), synthetic data only
-├── migrations/            # D1 migrations (copied into both apps)
 ├── biome.json
 └── package.json           # workspaces + orchestration scripts
 ```
@@ -499,10 +506,10 @@ reason for each family.
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- |
 | 0   | Research note, ADR 0009 (later removed) and 0010 (preview tokens), plan update                                                                                           | DONE    |
 | 1   | A4 autosave + recovery + leave guard + multi-tab, A3 revisions, A2 preview tokens, A11 export, A7 attention filters, B10 focus mode                                      | DONE    |
-| 2   | A8 bulk actions + duplicate, A10 IndexNow + webhooks; A1 scheduled publishing was removed on 2026-12-01 (ADR 0012)                                                       | done    |
-| 3   | A5a SEO overrides, A9 `.md`/`llms-full.txt`/JSON Feed, A6 redirects console, B6 content linter, B15 link checker: done; Umami: rejected in favour of an in-house tracker | done    |
-| 4   | B14 series, A12 media usage/replace, B2 snippets, B3 slash insertion                                                                                                     | planned |
-| 5   | B1 command palette, B4 announcement bar, B5 heatmap, B9 archive/home, B11 onboarding, B16 site polish, B7 OG images if the spike passes                                  | planned |
+| 2   | A8 bulk actions + duplicate, A10 IndexNow + webhooks; A1 scheduled publishing was removed on 2026-12-01 (ADR 0012)                                                       | DONE    |
+| 3   | A5a SEO overrides, A9 `.md`/`llms-full.txt`/JSON Feed, A6 redirects console, B6 content linter, B15 link checker: done; Umami: rejected in favour of an in-house tracker | DONE    |
+| 4   | B14 series, A12 media usage/replace, B2 snippets, B3 slash insertion                                                                                                     | PLANNED |
+| 5   | B1 command palette — done in PR #8; B4 announcement bar, B5 heatmap, B9 archive/home, B11 onboarding, B16 site polish, B7 OG images if the spike passes                  | PLANNED |
 
 Every lot ends with `bun run check`, the Playwright suite, one squash-merged PR
 on `pzz-cms`, and a deployment sync once validated.
@@ -606,3 +613,25 @@ Notes from the build:
   drag/drop, preview, import, and a zip download of the exact `content/` mirror.
   A published document now appears in the sitemap and `llms.txt`; the sitemap
   `lastmod` follows `updatedAt` and categories.
+
+## 9. Admin UI refonte — DONE (2026-12-06, PR #8)
+
+The CMS admin was rebuilt screen by screen on the `feat/cms-ui-foundation`
+branch and squash-merged in PR #8. This is a UI refonte, separate from the
+product feature lots in P10 above.
+
+- Scope: shell, overview, articles, categories, documents, content files, site
+  identity, site appearance, media, quality, redirects, webhooks, and the
+  article editor.
+- Behaviour: `ui-sdk` fields, command palette, dialogs and toasts; one
+  `ConfirmHost` owns every confirmation; monochrome `StatusBadge`; Spectrum
+  source adapted in `apps/cms/src/components/spectrumui`.
+- Layout: responsive at 320/390/768/1440 px, mobile tables and drawers, dark
+  mode through the shadcn tokens in `apps/cms/src/styles/admin.css`.
+- Quality: `tests/cms/a11y.spec.ts` runs axe WCAG A/AA on every screen in light
+  and dark mode; `tests/cms/responsive.spec.ts` covers 320/390 px and the editor.
+- Tooling: `bun run e2e:cms` resets local D1/R2, starts the stack, runs the CMS
+  suite, then clears test data. `docs/admin-ui.md` records the screen map and
+  conventions.
+- Verification: `bun run check` (198 unit tests), `bun run e2e:cms` (63 tests),
+  `bun run build:cms`, and both GitHub Actions jobs.
