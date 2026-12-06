@@ -661,6 +661,22 @@ The series work is complete.
 - Tests: unit (`tests/unit/series.test.ts`), CMS e2e (`tests/cms/series.spec.ts`),
   site e2e (`tests/site/series.spec.ts`), axe and 320 px coverage.
 
-### 4b — A12 media library — PLANNED
+### 4b — A12 media library — DONE
+
+- Admin: `/admin/media/<key>` shows the preview, dimensions and R2/URL/Markdown
+  values, edits the alt text, lists every usage (articles with cover/body,
+  documents, site identity, revisions), replaces the file and deletes an unused
+  one. The grid links to it and still filters `Unused` / `No alt`.
+- API: `PATCH`/`DELETE /admin/api/media/<key>` and
+  `POST /admin/api/media/replace/`.
+- Replacement uploads under a new key, rewrites articles (body + cover), the
+  compiled `body_html` (dropping derived dimensions so the site re-derives them),
+  documents, revisions and the site identity, then deletes the old R2 objects
+  (ADR 0020). A confirmation lists the impact; deletion is refused while content
+  still uses the file.
+- Usage counting now includes the site logo and default cover, so `media:gc`
+  keeps them and the `Unused` filter stays honest.
+- Tests: unit (`replaceMediaKeyInText`, references), CMS e2e (`media.spec.ts`,
+  axe on the detail page, alt, replace, delete), plus the updated grid links.
 
 ### 4c — B2 snippets and B3 insertion — PLANNED

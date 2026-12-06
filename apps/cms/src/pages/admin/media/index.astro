@@ -67,7 +67,11 @@ const unused = media.filter((item) => (usage[item.r2Key] ?? 0) === 0).length;
                             data-has-alt={hasAlt ? "true" : "false"}
                             data-search={`${item.r2Key} ${item.alt ?? ""}`.toLowerCase()}
                         >
-                            <a href={`/media/${item.r2Key}`} target="_blank" rel="noreferrer">
+                            <a
+                                href={`/admin/media/${item.r2Key}`}
+                                class="block"
+                                aria-label={`Open ${item.r2Key.split("/").pop()}`}
+                            >
                                 <img
                                     src={`/media/${item.r2Key}`}
                                     alt={item.alt ?? ""}
@@ -78,12 +82,13 @@ const unused = media.filter((item) => (usage[item.r2Key] ?? 0) === 0).length;
                                 />
                             </a>
                             <div class="p-3.5">
-                                <div
-                                    class="truncate text-[13.5px] font-medium"
+                                <a
+                                    href={`/admin/media/${item.r2Key}`}
+                                    class="block truncate text-[13.5px] font-medium hover:underline"
                                     title={item.r2Key.split("/").pop()}
                                 >
                                     {item.r2Key.split("/").pop()}
-                                </div>
+                                </a>
                                 <div class="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                                     {item.width && item.height ? (
                                         <span>

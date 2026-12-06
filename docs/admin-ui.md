@@ -17,6 +17,7 @@ screen map and the conventions the UI follows.
 | `/admin/documents/`  | JSON document list and editor                     |
 | `/admin/files/`      | Markdown import, content files, Git mirror        |
 | `/admin/media/`      | Upload, WebP conversion, copy URL/Markdown        |
+| `/admin/media/<key>` | Alt text, usage, replace with rewrite, delete     |
 | `/admin/site/`       | Site identity and preview                         |
 | `/admin/appearance/` | Six-colour palettes and live preview              |
 | `/admin/quality/`    | Content lint, broken links, external checks       |

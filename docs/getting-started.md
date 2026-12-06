@@ -114,6 +114,12 @@ In the admin: create categories, then articles. Article fields:
   site that renders the real page (layout, TOC, components) without publishing.
   The page is `noindex` and never appears in the sitemap, RSS or `llms.txt`.
   **New link** revokes the previous one (ADR 0010).
+- **Media** — `/admin/media/` converts uploads to WebP and generates the
+  480 / 800 / 1200 variants. Open a file to edit its alt text, see every
+  article, document and saved revision that uses it, and replace or delete it.
+  A replacement uploads under a new URL, rewrites every reference (including
+  revisions and the site identity) and removes the old objects (ADR 0020). The
+  grid filters `Unused` and `No alt`.
 - **Bulk and duplicate** — tick rows (`Shift+click` for a range), then publish,
   unpublish, move to a category or delete. **Duplicate** opens a draft copy with
   a `-copy` slug and a fresh history.
