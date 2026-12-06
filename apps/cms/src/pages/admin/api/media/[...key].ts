@@ -36,6 +36,7 @@ export const DELETE: APIRoute = async ({ params }) => {
   const inUse =
     references.articles.length > 0 ||
     references.documents.length > 0 ||
+    references.snippets.length > 0 ||
     references.identity.logo ||
     references.identity.defaultCover;
   if (inUse) {

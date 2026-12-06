@@ -14,6 +14,7 @@ screen map and the conventions the UI follows.
 | `/admin/[id]/`       | Article editor: content, SEO, cover, history      |
 | `/admin/categories/` | Category CRUD with inline rename                  |
 | `/admin/series/`     | Series CRUD, ordered articles, reorder controls   |
+| `/admin/snippets/`   | Reusable MDX snippets with a live preview         |
 | `/admin/documents/`  | JSON document list and editor                     |
 | `/admin/files/`      | Markdown import, content files, Git mirror        |
 | `/admin/media/`      | Upload, WebP conversion, copy URL/Markdown        |
@@ -49,6 +50,10 @@ screen map and the conventions the UI follows.
 - **Ordering.** Series reordering uses explicit `↑`/`↓` buttons with named
   accessible labels, not drag-and-drop: it stays keyboard operable and the e2e
   test can target each move.
+- **Insertion.** The article editor's **Insert** menu is the only component
+  picker; typing `/` in an empty block opens it. Templates live in
+  `apps/cms/src/lib/insert-templates.ts`: one per registered component, valid
+  MDX, with placeholder text the author replaces.
 - **Cache.** The admin is localhost-only. There is no auth; do not add one
   without an ADR.
 

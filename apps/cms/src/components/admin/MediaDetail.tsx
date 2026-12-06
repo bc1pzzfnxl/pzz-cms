@@ -20,6 +20,7 @@ interface Props {
   articles: number;
   publishedArticles: number;
   documents: number;
+  snippets: number;
   revisions: number;
   identity: boolean;
 }
@@ -33,6 +34,7 @@ export default function MediaDetail({
   articles,
   publishedArticles,
   documents,
+  snippets,
   revisions,
   identity,
 }: Props) {
@@ -73,6 +75,7 @@ export default function MediaDetail({
       parts.push(`${articles} article${articles === 1 ? "" : "s"}${published}`);
     }
     if (documents > 0) parts.push(`${documents} document${documents === 1 ? "" : "s"}`);
+    if (snippets > 0) parts.push(`${snippets} snippet${snippets === 1 ? "" : "s"}`);
     if (identity) parts.push("the site identity");
     if (revisions > 0) parts.push(`${revisions} saved revision${revisions === 1 ? "" : "s"}`);
     return parts.length > 0 ? parts.join(", ") : "nothing yet";

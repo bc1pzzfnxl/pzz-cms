@@ -6,7 +6,9 @@ import type {
   Media,
   Redirect,
   SeriesSummary,
+  Snippet,
 } from "@pzz-cms/core";
+import { slugify } from "@pzz-cms/core";
 
 /**
  * A portable snapshot of the content database. Media binaries are not included
@@ -20,16 +22,18 @@ export interface ExportBundle {
   documents: Document[];
   categories: Category[];
   series: SeriesSummary[];
+  snippets: Snippet[];
   media: Media[];
   redirects: Redirect[];
 }
 
 export async function buildExport(content: Content): Promise<ExportBundle> {
-  const [articles, documents, categories, series, media, redirects] = await Promise.all([
+  const [articles, documents, categories, series, snippets, media, redirects] = await Promise.all([
     content.listArticles(),
     content.listFullDocuments(),
     content.listCategories(),
     content.listSeries(),
+    content.listSnippets(),
     content.listMedia(),
     content.listRedirects(),
   ]);
@@ -41,6 +45,7 @@ export async function buildExport(content: Content): Promise<ExportBundle> {
     documents,
     categories,
     series,
+    snippets,
     media,
     redirects,
   };
@@ -87,7 +92,8 @@ function readme(bundle: ExportBundle): string {
     "- `content/<slug>.mdx`: the article source, with frontmatter the importer understands.",
     "- `content/<slug>.json`: the same article as stored (metadata, compiled HTML, revision).",
     "- `documents/<slug>.json`: a JSON document page.",
-    "- `articles.json`, `documents.json`, `categories.json`, `series.json`, `media.json`, `redirects.json`: the database rows.",
+    "- `snippets/<name>.mdx`: one reusable MDX fragment per snippet.",
+    "- `articles.json`, `documents.json`, `categories.json`, `series.json`, `snippets.json`, `media.json`, `redirects.json`: the database rows.",
     "",
     "Media binaries are **not** in this archive. `media.json` lists every R2 key, its",
     "dimensions and its alt text. Copy the bucket with:",
@@ -112,6 +118,7 @@ export function bundleToFiles(bundle: ExportBundle): Record<string, string> {
     "documents.json": JSON.stringify(bundle.documents, null, 2),
     "categories.json": JSON.stringify(bundle.categories, null, 2),
     "series.json": JSON.stringify(bundle.series, null, 2),
+    "snippets.json": JSON.stringify(bundle.snippets, null, 2),
     "media.json": JSON.stringify(bundle.media, null, 2),
     "redirects.json": JSON.stringify(bundle.redirects, null, 2),
   };
@@ -126,6 +133,10 @@ export function bundleToFiles(bundle: ExportBundle): Record<string, string> {
   }
   for (const document of bundle.documents) {
     files[`documents/${document.slug}.json`] = JSON.stringify(document, null, 2);
+  }
+  for (const snippet of bundle.snippets) {
+    const slug = slugify(snippet.name) || snippet.id;
+    files[`snippets/${slug}.mdx`] = `${snippet.bodyMdx.trimEnd()}\n`;
   }
 
   return files;

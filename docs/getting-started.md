@@ -120,6 +120,10 @@ In the admin: create categories, then articles. Article fields:
   A replacement uploads under a new URL, rewrites every reference (including
   revisions and the site identity) and removes the old objects (ADR 0020). The
   grid filters `Unused` and `No alt`.
+- **Snippets** — `/admin/snippets/` stores reusable MDX blocks with a live
+  preview. In the article editor, the **Insert** menu lists the component
+  templates and the snippets, with a search field; typing `/` in an empty block
+  opens the same menu. A choice is inserted at the cursor.
 - **Bulk and duplicate** — tick rows (`Shift+click` for a range), then publish,
   unpublish, move to a category or delete. **Duplicate** opens a draft copy with
   a `-copy` slug and a fresh history.

@@ -45,6 +45,7 @@ import { useEffect, useRef, useState } from "react";
 import { ApiError, toApiError } from "../../lib/client";
 import { confirmAction } from "../../lib/confirm";
 import { StatusBadge } from "../spectrumui/status-badge";
+import InsertMenu from "./InsertMenu";
 
 type Status = "draft" | "published";
 
@@ -74,6 +75,7 @@ interface Props {
   initial: InitialArticle | null;
   categories: { id: string; name: string }[];
   series: { id: string; name: string }[];
+  snippets: { id: string; name: string; bodyMdx: string }[];
   /** Public site origin, for the SEO previews. */
   siteUrl: string;
 }
@@ -289,9 +291,26 @@ const jsxComponentDescriptors: JsxComponentDescriptor[] = [
 const componentNames = Object.keys(mdxComponents);
 const jsxPastePattern = new RegExp(`<\\s*(?:${componentNames.join("|")})\\b`);
 
-export default function ArticleEditor({ initial, categories, series, siteUrl }: Props) {
+/** True when the caret sits in an empty text block (the `/` trigger). */
+function caretInEmptyBlock(): boolean {
+  const selection = window.getSelection();
+  if (!selection || selection.rangeCount === 0) return false;
+  const node = selection.anchorNode;
+  if (!node) return false;
+  const element = node.nodeType === Node.ELEMENT_NODE ? (node as Element) : node.parentElement;
+  const block = element?.closest("p, h1, h2, h3, h4, h5, h6, li, blockquote, pre");
+  return block ? (block.textContent ?? "").trim() === "" : false;
+}
+
+export default function ArticleEditor({ initial, categories, series, snippets, siteUrl }: Props) {
   const articleId = initial?.id ?? null;
   const editorRef = useRef<MDXEditorMethods>(null);
+  const insertController = useRef<{ open: () => void } | null>(null);
+
+  function insertBlock(markdown: string) {
+    editorRef.current?.insertMarkdown(`\n\n${markdown}\n\n`);
+    editorRef.current?.focus();
+  }
 
   const [title, setTitle] = useState(initial?.title ?? "");
   const [slug, setSlug] = useState(initial?.slug ?? "");
@@ -1293,13 +1312,19 @@ export default function ArticleEditor({ initial, categories, series, siteUrl }: 
               </span>
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
-              Components: Callout, Quote, Steps, Terminal, Faq, Figure, GraphCompare, GraphStat,
-              GraphTable, GraphTimeline, Stat, Reveal, Verse. For raw JSX, use Source mode (the
-              Diff/Source toggle).
+              Insert a component or snippet from the Insert menu, or type <code>/</code> in an empty
+              block. For raw JSX, use Source mode (the Diff/Source toggle).
             </p>
+            {/* biome-ignore lint/a11y/noStaticElementInteractions: the editor inside is the interactive element; the handler only opens the Insert menu */}
             <div
               data-testid="body-editor"
               className="mt-1 rounded-md border"
+              onKeyDown={(event) => {
+                if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey) return;
+                if (!caretInEmptyBlock()) return;
+                event.preventDefault();
+                insertController.current?.open();
+              }}
               onPasteCapture={(event) => {
                 const text = event.clipboardData.getData("text/plain");
                 if (!jsxPastePattern.test(text)) return;
@@ -1336,6 +1361,11 @@ export default function ArticleEditor({ initial, categories, series, siteUrl }: 
                         <ListsToggle />
                         <CreateLink />
                         <InsertImage />
+                        <InsertMenu
+                          controller={insertController}
+                          snippets={snippets}
+                          onInsert={insertBlock}
+                        />
                       </DiffSourceToggleWrapper>
                     ),
                   }),

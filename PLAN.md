@@ -679,4 +679,18 @@ The series work is complete.
 - Tests: unit (`replaceMediaKeyInText`, references), CMS e2e (`media.spec.ts`,
   axe on the detail page, alt, replace, delete), plus the updated grid links.
 
-### 4c — B2 snippets and B3 insertion — PLANNED
+### 4c — B2 snippets and B3 insertion — DONE
+
+- Schema: `snippets` (unique name, MDX body), migration `0014_snippets.sql`.
+- Admin: `/admin/snippets/` creates, edits (name + MDX with a live compile of
+  the same compiler as the site) and deletes snippets; API
+  `GET/POST /admin/api/snippets/`, `PUT`/`DELETE /admin/api/snippets/<id>`.
+- Editor: an **Insert** menu in the toolbar lists the 13 component templates
+  (`apps/cms/src/lib/insert-templates.ts`) and the saved snippets, with a search
+  field; the same menu opens when `/` is typed in an empty block. A choice is
+  inserted at the cursor with `insertMarkdown`, so the selection survives.
+- Media: snippet bodies count as media references; a replacement rewrites them.
+- Export: `snippets.json` and `snippets/<name>.mdx` in the zip.
+- Tests: unit (`snippets.test.ts`, media references), CMS e2e
+  (`snippets.spec.ts`: CRUD, Insert menu, `/` trigger, published page), axe and
+  320 px coverage.

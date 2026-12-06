@@ -19,6 +19,7 @@ const MIGRATIONS = [
   "../../migrations/0011_seo_fields.sql",
   "../../migrations/0012_redirect_hits.sql",
   "../../migrations/0013_series.sql",
+  "../../migrations/0014_snippets.sql",
 ].map((path) => readFileSync(new URL(path, import.meta.url), "utf8"));
 
 function applyMigration(sqlite: Sqlite, sql: string) {
@@ -64,6 +65,10 @@ describe("media references", () => {
       title: "Page",
       bodyJson: JSON.stringify({ sections: [{ image: `/media/${KEY}/` }] }),
     });
+    const snippet = await content.createSnippet({
+      name: "Encart",
+      bodyMdx: `![Une image](/media/${KEY}/)`,
+    });
 
     const references = await content.listMediaReferences(KEY);
     expect(references.articles).toHaveLength(1);
@@ -75,6 +80,8 @@ describe("media references", () => {
     });
     expect(references.documents).toHaveLength(1);
     expect(references.documents[0]).toMatchObject({ id: document.id, inBody: true });
+    expect(references.snippets).toHaveLength(1);
+    expect(references.snippets[0]).toMatchObject({ id: snippet.id, name: "Encart" });
     expect(references.revisions.length).toBeGreaterThan(0);
     expect(references.revisions[0]?.articleId).toBe(article.id);
     expect(references.identity).toEqual({ logo: true, defaultCover: false });
@@ -100,7 +107,9 @@ describe("media references", () => {
     expect(revisions[0]).toMatchObject({ articleId: article.id, ogImageKey: null });
     expect(revisions[0]?.bodyMdx).toContain(KEY);
 
-    await content.updateRevisionContent(revisions[0]!.id, {
+    const revision = revisions[0];
+    expect(revision).toBeDefined();
+    await content.updateRevisionContent(revision?.id ?? "", {
       bodyMdx: "rewritten",
       bodyHtml: "<p>rewritten</p>",
       ogImageKey: "images/nouvelle.webp",
