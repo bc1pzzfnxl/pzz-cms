@@ -157,30 +157,21 @@ export const POST: APIRoute = async ({ request, url, locals }) => {
         bodyMdx: article.bodyMdx,
       });
 
+      const base: ImportResult = {
+        file: file.name,
+        ok: true,
+        action,
+        slug: article.slug,
+        title: article.title,
+        status: article.status,
+        warnings,
+      };
       if (dryRun) {
-        results.push({
-          file: file.name,
-          ok: true,
-          action,
-          slug: article.slug,
-          title: article.title,
-          status: article.status,
-          warnings,
-        });
+        results.push(base);
         continue;
       }
-
       if (action === "unchanged") {
-        results.push({
-          file: file.name,
-          ok: true,
-          action,
-          id: existing?.id,
-          slug: article.slug,
-          title: article.title,
-          status: article.status,
-          warnings,
-        });
+        results.push({ ...base, id: existing?.id });
         continue;
       }
 
@@ -188,39 +179,30 @@ export const POST: APIRoute = async ({ request, url, locals }) => {
       if (!bodyHtml) {
         throw new Error("The browser did not compile this file; reload the page and try again.");
       }
+      const fields = {
+        title: article.title,
+        slug: article.slug,
+        description: article.description,
+        bodyMdx: article.bodyMdx,
+        bodyHtml,
+        ogImageKey: article.imageKey,
+        categoryId,
+        metaTitle: article.metaTitle,
+        metaDescription: article.metaDescription,
+        canonicalUrl: article.canonicalUrl,
+        noindex: article.noindex,
+      };
       let saved: Article;
       if (existing) {
-        saved = await content.updateArticle(existing.id, {
-          title: article.title,
-          slug: article.slug,
-          description: article.description,
-          bodyMdx: article.bodyMdx,
-          bodyHtml,
-          ogImageKey: article.imageKey,
-          categoryId,
-          metaTitle: article.metaTitle,
-          metaDescription: article.metaDescription,
-          canonicalUrl: article.canonicalUrl,
-          noindex: article.noindex,
-        });
+        saved = await content.updateArticle(existing.id, fields);
         if (saved.status !== article.status) {
           saved = await content.setStatus(saved.id, article.status);
         }
       } else {
         saved = await content.createArticle({
-          title: article.title,
-          slug: article.slug,
-          description: article.description,
-          bodyMdx: article.bodyMdx,
-          bodyHtml,
+          ...fields,
           status: article.status,
           publishedAt: article.publishedAt,
-          ogImageKey: article.imageKey,
-          categoryId,
-          metaTitle: article.metaTitle,
-          metaDescription: article.metaDescription,
-          canonicalUrl: article.canonicalUrl,
-          noindex: article.noindex,
         });
       }
 
@@ -247,16 +229,7 @@ export const POST: APIRoute = async ({ request, url, locals }) => {
         publishedUrls.push(`${base}/${saved.slug}/`);
       }
 
-      results.push({
-        file: file.name,
-        ok: true,
-        action,
-        id: saved.id,
-        slug: saved.slug,
-        title: saved.title,
-        status: saved.status,
-        warnings,
-      });
+      results.push({ ...base, id: saved.id, slug: saved.slug, status: saved.status });
     } catch (error) {
       results.push({
         file: file.name,
