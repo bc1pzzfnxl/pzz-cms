@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { toApiError } from "../../lib/client";
+import { jsonRequest, toApiError } from "../../lib/client";
 
 export default function DocumentUpload() {
   const [error, setError] = useState<string | null>(null);
@@ -17,11 +17,10 @@ export default function DocumentUpload() {
       const text = await file.text();
       JSON.parse(text); // local validation, the server checks again
 
-      const response = await fetch("/admin/api/documents/", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ filename: file.name, bodyJson: text }),
-      });
+      const response = await fetch(
+        "/admin/api/documents/",
+        jsonRequest("POST", { filename: file.name, bodyJson: text }),
+      );
       if (!response.ok) {
         const apiError = await toApiError(response);
         setError(apiError.issueFor("bodyJson") ?? apiError.message);

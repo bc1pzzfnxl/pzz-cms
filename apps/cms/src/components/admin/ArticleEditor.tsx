@@ -39,7 +39,7 @@ import { Field, FieldLabel } from "@ui-sdk/react/field";
 import { Input } from "@ui-sdk/react/input";
 import { Textarea } from "@ui-sdk/react/textarea";
 import { useEffect, useRef, useState } from "react";
-import { ApiError, toApiError, toast } from "../../lib/client";
+import { ApiError, jsonRequest, toApiError, toast } from "../../lib/client";
 import { confirmAction } from "../../lib/confirm";
 import { formatEditorDate } from "../../lib/date";
 import { prepareMediaUpload } from "../../lib/media-upload";
@@ -486,11 +486,7 @@ export default function ArticleEditor({ initial, categories, series, snippets, s
 
       const res = await fetch(
         articleId ? `/admin/api/articles/${articleId}/` : "/admin/api/articles/",
-        {
-          method: articleId ? "PUT" : "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(payload),
-        },
+        jsonRequest(articleId ? "PUT" : "POST", payload),
       );
 
       if (!res.ok) {
@@ -793,11 +789,7 @@ export default function ArticleEditor({ initial, categories, series, snippets, s
     try {
       const res = await fetch(
         `/admin/api/articles/${articleId}/revisions/${revision.id}/restore/`,
-        {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ rev }),
-        },
+        jsonRequest("POST", { rev }),
       );
       if (!res.ok) {
         setMessage((await toApiError(res)).message);
@@ -815,11 +807,10 @@ export default function ArticleEditor({ initial, categories, series, snippets, s
 
     setBusy(true);
     try {
-      const res = await fetch(`/admin/api/articles/${saved.id}/status/`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ status: next }),
-      });
+      const res = await fetch(
+        `/admin/api/articles/${saved.id}/status/`,
+        jsonRequest("POST", { status: next }),
+      );
       if (!res.ok) {
         const err = await toApiError(res);
         setMessage(err.message);

@@ -1,7 +1,7 @@
 import { Field, FieldLabel } from "@ui-sdk/react/field";
 import { Input } from "@ui-sdk/react/input";
 import { useState } from "react";
-import { ApiError, toApiError, toast } from "../../lib/client";
+import { ApiError, jsonRequest, toApiError, toast } from "../../lib/client";
 
 interface Props {
   count: number;
@@ -34,11 +34,10 @@ export default function RedirectForm({ count, totalHits }: Props) {
 
     setBusy(true);
     try {
-      const response = await fetch("/admin/api/redirects/", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ fromPath: fromPath.trim(), toPath: toPath.trim() }),
-      });
+      const response = await fetch(
+        "/admin/api/redirects/",
+        jsonRequest("POST", { fromPath: fromPath.trim(), toPath: toPath.trim() }),
+      );
       if (!response.ok) {
         const error = await toApiError(response);
         setIssues({

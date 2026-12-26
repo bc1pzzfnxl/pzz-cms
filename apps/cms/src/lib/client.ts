@@ -53,3 +53,12 @@ export async function toApiError(response: Response): Promise<ApiError> {
 /** Show a toast from a React island or an Astro page script. */
 export const toast = (message: string, kind: "success" | "danger" = "success") =>
   (window as Window & { toast?: (message: string, kind?: string) => void }).toast?.(message, kind);
+
+/** Fetch init for a JSON request body. */
+export function jsonRequest(method: string, body: unknown): RequestInit {
+  return {
+    method,
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  };
+}

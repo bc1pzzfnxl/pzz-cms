@@ -1,7 +1,7 @@
 import { DEFAULT_THEME, isHexColor, type SiteTheme, type ThemePalette } from "@pzz-cms/core";
 import { Input } from "@ui-sdk/react/input";
 import { type CSSProperties, useState } from "react";
-import { toApiError, toast } from "../../lib/client";
+import { jsonRequest, toApiError, toast } from "../../lib/client";
 
 interface Props {
   initial: SiteTheme;
@@ -101,11 +101,7 @@ export default function AppearanceEditor({ initial }: Props) {
     if (busy || hasInvalid) return;
     setBusy(true);
     try {
-      const response = await fetch("/admin/api/theme/", {
-        method: "PUT",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(theme),
-      });
+      const response = await fetch("/admin/api/theme/", jsonRequest("PUT", theme));
       if (!response.ok) {
         const error = await toApiError(response);
         toast(error.message, "danger");

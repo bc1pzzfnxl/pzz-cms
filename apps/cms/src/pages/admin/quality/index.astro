@@ -203,6 +203,7 @@ const severityClass = {
     </div>
 
     <script>
+        import { jsonRequest } from "../../../lib/client";
         const button = document.querySelector("[data-check-external]") as HTMLButtonElement | null;
         button?.addEventListener("click", async () => {
             const rows = [...document.querySelectorAll<HTMLTableRowElement>("[data-external-row]")];
@@ -224,11 +225,7 @@ const severityClass = {
             }
 
             try {
-                const response = await fetch("/admin/api/quality/links/", {
-                    method: "POST",
-                    headers: { "content-type": "application/json" },
-                    body: JSON.stringify({ urls }),
-                });
+                const response = await fetch("/admin/api/quality/links/", jsonRequest("POST", { urls }));
                 if (!response.ok) {
                     const body = (await response.json().catch(() => null)) as {
                         error?: { message?: string };

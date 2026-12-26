@@ -3,7 +3,7 @@ import { Field, FieldLabel } from "@ui-sdk/react/field";
 import { Input } from "@ui-sdk/react/input";
 import { Textarea } from "@ui-sdk/react/textarea";
 import { useEffect, useState } from "react";
-import { toApiError, toast } from "../../lib/client";
+import { jsonRequest, toApiError, toast } from "../../lib/client";
 import { confirmAction } from "../../lib/confirm";
 
 interface Props {
@@ -92,11 +92,7 @@ export default function SiteIdentityForm({ initial }: Props) {
     const payload = normalize(site);
     setBusy(true);
     try {
-      const response = await fetch("/admin/api/site/", {
-        method: "PUT",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(payload),
-      });
+      const response = await fetch("/admin/api/site/", jsonRequest("PUT", payload));
       if (!response.ok) {
         const error = await toApiError(response);
         toast(error.message, "danger");

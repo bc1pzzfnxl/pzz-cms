@@ -1,7 +1,7 @@
 import { Field, FieldLabel } from "@ui-sdk/react/field";
 import { Input } from "@ui-sdk/react/input";
 import { useRef, useState } from "react";
-import { toApiError, toast } from "../../lib/client";
+import { jsonRequest, toApiError, toast } from "../../lib/client";
 import { confirmAction } from "../../lib/confirm";
 import { prepareMediaUpload } from "../../lib/media-upload";
 
@@ -49,11 +49,10 @@ export default function MediaDetail({
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(`/admin/api/media/${media.r2Key}`, {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ alt: alt.trim() || null }),
-      });
+      const res = await fetch(
+        `/admin/api/media/${media.r2Key}`,
+        jsonRequest("PATCH", { alt: alt.trim() || null }),
+      );
       if (!res.ok) throw new Error((await toApiError(res)).message);
       setSavedAlt(alt.trim());
       toast("Alt text saved.");

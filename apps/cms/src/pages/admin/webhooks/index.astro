@@ -203,7 +203,7 @@ const siteUrl = (await content.getSite()).url;
     }
 
     <script>
-        import { toast } from "../../../lib/client";
+        import { jsonRequest, toast } from "../../../lib/client";
         import { confirmAction } from "../../../lib/confirm";
 
 
@@ -246,11 +246,7 @@ const siteUrl = (await content.getSite()).url;
                     } else if (action === "delete") {
                         res = await fetch(`/admin/api/webhooks/${id}/`, { method: "DELETE" });
                     } else {
-                        res = await fetch(`/admin/api/webhooks/${id}/`, {
-                            method: "PUT",
-                            headers: { "content-type": "application/json" },
-                            body: JSON.stringify({ active: button.dataset.next === "true" }),
-                        });
+                        res = await fetch(`/admin/api/webhooks/${id}/`, jsonRequest("PUT", { active: button.dataset.next === "true" }));
                     }
 
                     if (!res.ok) {

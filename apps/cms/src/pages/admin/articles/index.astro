@@ -205,7 +205,7 @@ const drafts = articles.length - published;
     </div>
 
     <script>
-        import { toast } from "../../../lib/client";
+        import { jsonRequest, toast } from "../../../lib/client";
         import { confirmAction } from "../../../lib/confirm";
 
         const search = document.querySelector("[data-article-search]") as HTMLInputElement | null;
@@ -391,11 +391,7 @@ const drafts = articles.length - published;
 
                 button.disabled = true;
                 try {
-                    const res = await fetch("/admin/api/articles/bulk/", {
-                        method: "POST",
-                        headers: { "content-type": "application/json" },
-                        body: JSON.stringify(payload),
-                    });
+                    const res = await fetch("/admin/api/articles/bulk/", jsonRequest("POST", payload));
                     if (!res.ok) {
                         const data = (await res.json().catch(() => null)) as {
                             error?: { message?: string };
