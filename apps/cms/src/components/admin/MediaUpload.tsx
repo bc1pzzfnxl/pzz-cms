@@ -1,8 +1,8 @@
-import { convertToWebp, convertToWebpVariants, MEDIA_VARIANT_WIDTHS } from "@pzz-cms/core";
 import { Field, FieldLabel } from "@ui-sdk/react/field";
 import { Input } from "@ui-sdk/react/input";
 import { useState } from "react";
 import { toApiError } from "../../lib/client";
+import { prepareMediaUpload } from "../../lib/media-upload";
 
 /**
  * Standalone media upload: converts to WebP in the browser, generates the
@@ -18,27 +18,7 @@ export default function MediaUpload() {
     setBusy(true);
     setError(null);
     try {
-      const { blob, width, height } = await convertToWebp(file);
-      const variants = await convertToWebpVariants(
-        file,
-        MEDIA_VARIANT_WIDTHS.filter((variantWidth) => variantWidth < width),
-        0.85,
-      );
-      const form = new FormData();
-      const name = `${file.name.replace(/\.[^.]+$/, "") || "image"}.webp`;
-      form.append("file", new File([blob], name, { type: "image/webp" }));
-      for (const variant of variants) {
-        form.append(
-          `variant-${variant.width}`,
-          new File([variant.blob], `${name.replace(/\.webp$/, "")}-${variant.width}.webp`, {
-            type: "image/webp",
-          }),
-        );
-      }
-      form.append("width", String(width));
-      form.append("height", String(height));
-      form.append("alt", alt.trim());
-
+      const { form } = await prepareMediaUpload(file, alt.trim());
       const res = await fetch("/admin/api/media/", { method: "POST", body: form });
       if (!res.ok) {
         const apiError = await toApiError(res);

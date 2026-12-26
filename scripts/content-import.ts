@@ -16,23 +16,10 @@ import { join } from "node:path";
 import { mdxComponents, renderMdxToHtml, signWebhook, site } from "@pzz-cms/core";
 import { parseArticleMirror } from "@pzz-cms/core/mirror";
 import matter from "gray-matter";
+import { parseArgs } from "./lib/args";
 import { d1Query } from "./lib/d1";
 
-const args = new Map<string, string>();
-const rawArgs = process.argv.slice(2);
-for (let index = 0; index < rawArgs.length; index += 1) {
-  const arg = rawArgs[index];
-  if (!arg.startsWith("--")) continue;
-  const [key, ...rest] = arg.replace(/^--/, "").split("=");
-  if (rest.length > 0) {
-    args.set(key, rest.join("="));
-  } else if (rawArgs[index + 1] && !rawArgs[index + 1].startsWith("--")) {
-    args.set(key, rawArgs[index + 1]);
-    index += 1;
-  } else {
-    args.set(key, "");
-  }
-}
+const args = parseArgs();
 
 const explicitConfig = args.get("config");
 const config =

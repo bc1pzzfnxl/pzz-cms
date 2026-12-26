@@ -1,10 +1,9 @@
 ---
-import { env } from "cloudflare:workers";
-import { createContent } from "@pzz-cms/core";
 import MainLayout from "../layouts/MainLayout.astro";
 import { websiteSchema } from "@pzz-cms/core";
+import { content } from "../lib/content";
+import { formatDate } from "../lib/date";
 
-const content = createContent(env.DB);
 const posts = await content.listPublished();
 const categories = await content.listCategories();
 
@@ -19,13 +18,6 @@ const sections = [
 
 const siteSchema = websiteSchema(Astro.locals.site);
 
-const formatDate = (dateStr?: string | null) => {
-  if (!dateStr) return "";
-  const date = new Date(dateStr);
-  return Number.isNaN(date.getTime())
-    ? dateStr
-    : new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric" }).format(date);
-};
 ---
 
 <MainLayout title="Home">

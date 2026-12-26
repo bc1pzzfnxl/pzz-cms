@@ -1,13 +1,12 @@
-import { env } from "cloudflare:workers";
-import { absoluteUrl, createContent } from "@pzz-cms/core";
+import { absoluteUrl } from "@pzz-cms/core";
 import type { APIRoute } from "astro";
+import { content } from "../lib/content";
 
 function escapeXml(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
 export const GET: APIRoute = async ({ locals }) => {
-  const content = createContent(env.DB);
   const posts = (await content.listPublished()).filter((post) => !post.noindex);
   const documents = (await content.listDocuments()).filter(
     (document) => document.status === "published",

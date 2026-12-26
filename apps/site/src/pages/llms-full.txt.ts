@@ -1,6 +1,6 @@
-import { env } from "cloudflare:workers";
-import { absoluteUrl, createContent } from "@pzz-cms/core";
+import { absoluteUrl } from "@pzz-cms/core";
 import type { APIRoute } from "astro";
+import { content } from "../lib/content";
 
 /** Keep the document small enough for a single LLM context. */
 const MAX_BYTES = 1_000_000;
@@ -10,7 +10,6 @@ const MAX_BYTES = 1_000_000;
  * articles are omitted, like the sitemap.
  */
 export const GET: APIRoute = async ({ locals }) => {
-  const content = createContent(env.DB);
   const articles = (await content.listPublishedArticles()).filter((article) => !article.noindex);
 
   const parts: string[] = [`# ${locals.site.name}`, "", `> ${locals.site.description}`, ""];

@@ -1,5 +1,3 @@
-import { env } from "cloudflare:workers";
-import { createContent } from "@pzz-cms/core";
 import type { APIRoute } from "astro";
 import {
   apiOk,
@@ -8,6 +6,7 @@ import {
   redirectPathIssue,
   validationError,
 } from "../../../../lib/api";
+import { content } from "../../../../lib/content";
 
 interface RedirectBody {
   fromPath?: unknown;
@@ -20,12 +19,10 @@ function normalizePath(path: string): string {
 }
 
 export const GET: APIRoute = async () => {
-  const content = createContent(env.DB);
   return apiOk(await content.listRedirects());
 };
 
 export const POST: APIRoute = async ({ request }) => {
-  const content = createContent(env.DB);
   const body = (await request.json().catch(() => ({}))) as RedirectBody;
 
   const problems = issues(
@@ -63,7 +60,6 @@ export const POST: APIRoute = async ({ request }) => {
 };
 
 export const DELETE: APIRoute = async ({ url }) => {
-  const content = createContent(env.DB);
   const fromPath = url.searchParams.get("from") ?? "";
   const issue = redirectPathIssue(fromPath, "from");
   if (issue) return validationError([issue]);

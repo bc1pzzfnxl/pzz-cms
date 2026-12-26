@@ -1,5 +1,3 @@
-import { env } from "cloudflare:workers";
-import { createContent } from "@pzz-cms/core";
 import type { APIRoute } from "astro";
 import {
   apiError,
@@ -9,6 +7,7 @@ import {
   requiredText,
   validationError,
 } from "../../../../lib/api";
+import { content } from "../../../../lib/content";
 
 interface UpdateBody {
   name?: string;
@@ -19,7 +18,6 @@ export const PUT: APIRoute = async ({ params, request }) => {
   const id = params.id;
   if (!id) return apiError("VALIDATION", "Missing snippet id.", 400);
 
-  const content = createContent(env.DB);
   const existing = await content.getSnippetById(id);
   if (!existing) return notFoundError("Snippet not found.");
 
@@ -55,7 +53,6 @@ export const DELETE: APIRoute = async ({ params }) => {
   const id = params.id;
   if (!id) return apiError("VALIDATION", "Missing snippet id.", 400);
 
-  const content = createContent(env.DB);
   if (!(await content.getSnippetById(id))) return notFoundError("Snippet not found.");
   await content.deleteSnippet(id);
   return apiOk({ ok: true });

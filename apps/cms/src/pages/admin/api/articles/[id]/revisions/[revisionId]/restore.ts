@@ -1,5 +1,4 @@
-import { env } from "cloudflare:workers";
-import { createContent, RevisionConflictError } from "@pzz-cms/core";
+import { RevisionConflictError } from "@pzz-cms/core";
 import type { APIRoute } from "astro";
 import {
   apiError,
@@ -9,6 +8,7 @@ import {
   parseRev,
   validationError,
 } from "../../../../../../../lib/api";
+import { content } from "../../../../../../../lib/content";
 
 interface RestoreBody {
   rev?: number;
@@ -26,7 +26,6 @@ export const POST: APIRoute = async ({ params, request }) => {
   const rev = parseRev(body.rev);
   if (rev !== undefined && typeof rev !== "number") return validationError([rev]);
 
-  const content = createContent(env.DB);
   const revision = await content.getRevision(id, revisionId);
   if (!revision) return notFoundError("Revision not found.");
 

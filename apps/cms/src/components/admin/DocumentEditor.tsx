@@ -3,7 +3,7 @@ import { Field, FieldLabel } from "@ui-sdk/react/field";
 import { Input } from "@ui-sdk/react/input";
 import { Textarea } from "@ui-sdk/react/textarea";
 import { useState } from "react";
-import { ApiError, toApiError } from "../../lib/client";
+import { ApiError, jsonRequest, toApiError } from "../../lib/client";
 
 type Status = "draft" | "published";
 
@@ -49,11 +49,10 @@ export default function DocumentEditor({ initial }: Props) {
     setBusy(true);
     setMessage(null);
     try {
-      const response = await fetch(`/admin/api/documents/${initial.id}/`, {
-        method: "PUT",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ title, slug, description, bodyJson, rev }),
-      });
+      const response = await fetch(
+        `/admin/api/documents/${initial.id}/`,
+        jsonRequest("PUT", { title, slug, description, bodyJson, rev }),
+      );
       if (!response.ok) {
         const error = await toApiError(response);
         if (error instanceof ApiError && error.code === "REVISION_CONFLICT") {
@@ -79,11 +78,10 @@ export default function DocumentEditor({ initial }: Props) {
     if (!(await save())) return;
     setBusy(true);
     try {
-      const response = await fetch(`/admin/api/documents/${initial.id}/status/`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ status: next }),
-      });
+      const response = await fetch(
+        `/admin/api/documents/${initial.id}/status/`,
+        jsonRequest("POST", { status: next }),
+      );
       if (!response.ok) {
         const error = await toApiError(response);
         setMessage(error.message);

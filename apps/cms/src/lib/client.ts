@@ -50,15 +50,15 @@ export async function toApiError(response: Response): Promise<ApiError> {
   return new ApiError(code, message, issues, response.status);
 }
 
-/** `fetch` for the admin API: JSON in, JSON out, typed errors. */
-export async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const headers = new Headers(init?.headers);
-  headers.set("accept", "application/json");
-  if (init?.body !== undefined && !(init.body instanceof FormData)) {
-    headers.set("content-type", "application/json");
-  }
+/** Show a toast from a React island or an Astro page script. */
+export const toast = (message: string, kind: "success" | "danger" = "success") =>
+  (window as Window & { toast?: (message: string, kind?: string) => void }).toast?.(message, kind);
 
-  const response = await fetch(url, { ...init, headers });
-  if (!response.ok) throw await toApiError(response);
-  return (await response.json()) as T;
+/** Fetch init for a JSON request body. */
+export function jsonRequest(method: string, body: unknown): RequestInit {
+  return {
+    method,
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  };
 }

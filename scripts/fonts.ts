@@ -12,6 +12,7 @@
  * warning: the committed subsets stay valid until a real regeneration runs.
  */
 import { existsSync } from "node:fs";
+import { parseArgs } from "./lib/args";
 import { d1Query } from "./lib/d1";
 import { contentTextFromRows, optimizeFonts } from "./optimize-fonts";
 
@@ -63,12 +64,7 @@ export function articleSignature(config = DEFAULT_CONFIG): string | null {
 }
 
 if (import.meta.main) {
-  const args = new Map(
-    process.argv.slice(2).map((arg) => {
-      const [key, ...rest] = arg.replace(/^--/, "").split("=");
-      return [key, rest.join("=")];
-    }),
-  );
+  const args = parseArgs();
   const config = resolveD1Config(args.get("config"));
 
   let contentText: string;

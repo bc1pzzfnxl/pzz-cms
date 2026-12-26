@@ -1,10 +1,8 @@
 ---
-import { env } from "cloudflare:workers";
 import ArticleEditor from "../../components/admin/ArticleEditor";
-import { createContent } from "@pzz-cms/core";
 import AdminLayout from "../../layouts/AdminLayout.astro";
+import { content } from "../../lib/content";
 
-const content = createContent(env.DB);
 const id = Astro.params.id ?? "new";
 
 const article = id === "new" ? null : await content.getArticleById(id);

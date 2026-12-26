@@ -3,7 +3,7 @@ import { Field, FieldLabel } from "@ui-sdk/react/field";
 import { Input } from "@ui-sdk/react/input";
 import { Textarea } from "@ui-sdk/react/textarea";
 import { useEffect, useState } from "react";
-import { toApiError } from "../../lib/client";
+import { jsonRequest, toApiError, toast } from "../../lib/client";
 import { confirmAction } from "../../lib/confirm";
 
 type Snippet = {
@@ -19,9 +19,6 @@ interface Props {
 }
 
 const componentNames = Object.keys(mdxComponents);
-
-const toast = (message: string, kind: "success" | "danger" = "success") =>
-  (window as Window & { toast?: (message: string, kind?: string) => void }).toast?.(message, kind);
 
 /** Compile the snippet with the same compiler as the article page. */
 function usePreview(body: string) {
@@ -73,11 +70,10 @@ function SnippetCard({
     setBusy(true);
     setMessage(null);
     try {
-      const res = await fetch(`/admin/api/snippets/${snippet.id}/`, {
-        method: "PUT",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ name: name.trim(), bodyMdx: body }),
-      });
+      const res = await fetch(
+        `/admin/api/snippets/${snippet.id}/`,
+        jsonRequest("PUT", { name: name.trim(), bodyMdx: body }),
+      );
       if (!res.ok) throw new Error((await toApiError(res)).message);
       const saved = (await res.json()) as Snippet;
       toast("Snippet saved.");
@@ -183,11 +179,10 @@ export default function SnippetManager({ initial }: Props) {
     setBusy(true);
     setIssue(null);
     try {
-      const res = await fetch("/admin/api/snippets/", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ name: name.trim(), bodyMdx: body }),
-      });
+      const res = await fetch(
+        "/admin/api/snippets/",
+        jsonRequest("POST", { name: name.trim(), bodyMdx: body }),
+      );
       if (!res.ok) {
         const error = await toApiError(res);
         setIssue(error.issueFor("name") ?? error.message);

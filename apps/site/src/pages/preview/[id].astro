@@ -1,16 +1,14 @@
 ---
-import { env } from "cloudflare:workers";
-import { createContent } from "@pzz-cms/core";
 import { mediaPublicPath, MEDIA_SIZES, mediaSrcSet } from "@pzz-cms/core";
 import { absoluteUrl } from "@pzz-cms/core";
 import ArticleView from "../../components/ArticleView.astro";
 import MainLayout from "../../layouts/MainLayout.astro";
+import { content } from "../../lib/content";
 
 /**
  * Draft preview (ADR 0010). The token is a bearer secret generated from the
  * admin; the article is read whatever its status, and the page is noindex.
  */
-const content = createContent(env.DB);
 const id = Astro.params.id ?? "";
 const token = Astro.url.searchParams.get("token") ?? "";
 

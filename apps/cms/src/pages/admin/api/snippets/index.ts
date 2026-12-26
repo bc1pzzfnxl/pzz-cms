@@ -1,7 +1,6 @@
-import { env } from "cloudflare:workers";
-import { createContent } from "@pzz-cms/core";
 import type { APIRoute } from "astro";
 import { apiError, apiOk, issues, requiredText, validationError } from "../../../../lib/api";
+import { content } from "../../../../lib/content";
 
 interface CreateBody {
   name?: string;
@@ -9,12 +8,10 @@ interface CreateBody {
 }
 
 export const GET: APIRoute = async () => {
-  const content = createContent(env.DB);
   return apiOk(await content.listSnippets());
 };
 
 export const POST: APIRoute = async ({ request }) => {
-  const content = createContent(env.DB);
   const body = (await request.json()) as CreateBody;
 
   const problems = issues(requiredText(body.name, "name", "The name"));

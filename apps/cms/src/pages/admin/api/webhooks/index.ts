@@ -1,16 +1,13 @@
-import { env } from "cloudflare:workers";
-import { createContent } from "@pzz-cms/core";
 import type { APIRoute } from "astro";
 import { apiOk, validationError } from "../../../../lib/api";
+import { content } from "../../../../lib/content";
 import { parseWebhookBody } from "../../../../lib/webhooks";
 
 export const GET: APIRoute = async () => {
-  const content = createContent(env.DB);
   return apiOk(await content.listWebhooks());
 };
 
 export const POST: APIRoute = async ({ request }) => {
-  const content = createContent(env.DB);
   const parsed = parseWebhookBody(
     (await request.json().catch(() => ({}))) as {
       name?: unknown;

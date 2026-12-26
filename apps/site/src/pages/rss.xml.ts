@@ -1,10 +1,8 @@
-import { env } from "cloudflare:workers";
 import rss from "@astrojs/rss";
-import { createContent } from "@pzz-cms/core";
 import type { APIContext } from "astro";
+import { content } from "../lib/content";
 
 export async function GET({ locals }: APIContext) {
-  const content = createContent(env.DB);
   const posts = await content.listPublished();
 
   return rss({

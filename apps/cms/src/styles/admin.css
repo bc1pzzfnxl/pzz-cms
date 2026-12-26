@@ -6,7 +6,6 @@
 @import "@ui-sdk/core/layer.css";
 @import "tailwindcss";
 @import "tw-animate-css";
-@import "./shadcn.css";
 @import "@fontsource-variable/geist";
 @import "@pzz-cms/core/styles/mdxcn.css";
 @import "@pzz-cms/core/styles/documents.css";
@@ -296,19 +295,6 @@
 .badge-cat {
   @apply border-border text-muted-foreground;
 }
-.nav-item {
-  @apply flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-sidebar-foreground;
-  cursor: pointer;
-}
-.nav-item:hover {
-  @apply bg-sidebar-accent;
-}
-.nav-item.active {
-  @apply bg-sidebar-accent font-medium;
-}
-.nav-item.active svg {
-  color: var(--sidebar-primary);
-}
 .field-label {
   @apply mb-1.5 block text-[13px] font-medium;
 }
@@ -387,35 +373,6 @@ input[type="file"]::file-selector-button:hover {
     transform: none;
     opacity: 1;
   }
-}
-.skeleton {
-  background: linear-gradient(
-    90deg,
-    var(--muted) 25%,
-    color-mix(in oklch, var(--muted) 60%, var(--background)) 50%,
-    var(--muted) 75%
-  );
-  background-size: 200% 100%;
-  animation: shimmer 1.4s infinite linear;
-  @apply rounded-sm;
-}
-@keyframes shimmer {
-  to {
-    background-position: -200% 0;
-  }
-}
-.cmd-overlay {
-  @apply fixed inset-0 z-[70] hidden items-start justify-center bg-black/35 pt-[12vh];
-}
-.cmd-overlay.open {
-  @apply flex;
-}
-.cmd-item {
-  @apply flex cursor-pointer items-center gap-2.5 rounded-sm px-3 py-2.5 text-sm;
-}
-.cmd-item:hover,
-.cmd-item.hl {
-  @apply bg-accent;
 }
 .dropzone {
   @apply cursor-pointer rounded-xl border-[1.5px] border-dashed p-6 text-center text-sm text-muted-foreground;

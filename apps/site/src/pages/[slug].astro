@@ -1,16 +1,15 @@
 ---
-import { env } from "cloudflare:workers";
 import { JsonDocumentView } from "@pzz-cms/core";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { createContent } from "@pzz-cms/core";
 import MainLayout from "../layouts/MainLayout.astro";
 import { mediaPublicPath, MEDIA_SIZES, mediaSrcSet } from "@pzz-cms/core";
 import { absoluteUrl, blogPostingSchema, breadcrumbSchema, creativeWorkSchema } from "@pzz-cms/core";
 import { resolveArticleMeta } from "@pzz-cms/core";
 import ArticleView from "../components/ArticleView.astro";
+import { content } from "../lib/content";
+import { formatDate } from "../lib/date";
 
-const content = createContent(env.DB);
 const slug = Astro.params.slug ?? "";
 
 const article = await content.getPublishedBySlug(slug);
@@ -47,13 +46,6 @@ const image = article?.ogImageKey
   ? absoluteUrl(Astro.locals.site.url, mediaPublicPath(article.ogImageKey))
   : Astro.locals.site.defaultCover;
 
-const formatDate = (dateStr?: string | null) => {
-  if (!dateStr) return "";
-  const date = new Date(dateStr);
-  return Number.isNaN(date.getTime())
-    ? dateStr
-    : new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric" }).format(date);
-};
 
 const publishDate = formatDate(article?.publishedAt ?? document?.publishedAt);
 const modifiedDate = formatDate(article?.updatedAt ?? document?.updatedAt);

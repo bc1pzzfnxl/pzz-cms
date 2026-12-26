@@ -1,13 +1,12 @@
 ---
 import "../styles/admin.css";
-import { env } from "cloudflare:workers";
-import { createContent } from "@pzz-cms/core";
 import AdminCommand from "../components/admin/AdminCommand";
 import AdminToaster from "../components/admin/AdminToaster";
 import ConfirmHost from "../components/admin/ConfirmHost";
 import MobileNav from "../components/admin/MobileNav";
 import ThemeToggle from "../components/admin/ThemeToggle";
 import { isRemoteRequest } from "../lib/environment";
+import { content } from "../lib/content";
 
 interface Props {
   title: string;
@@ -16,7 +15,6 @@ interface Props {
 const { title } = Astro.props;
 // The CMS is local-only: "/" here is the admin origin, not the public site.
 // The public identity comes from D1.
-const content = createContent(env.DB);
 const [stats, site] = await Promise.all([content.getStats(), content.getSite()]);
 const siteUrl = site.url;
 // `admin:prod` serves the admin through Wrangler's remote proxy; warn loudly

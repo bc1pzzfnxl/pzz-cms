@@ -1,9 +1,9 @@
-import { convertToWebp, convertToWebpVariants, MEDIA_VARIANT_WIDTHS } from "@pzz-cms/core";
 import { Field, FieldLabel } from "@ui-sdk/react/field";
 import { Input } from "@ui-sdk/react/input";
 import { useRef, useState } from "react";
-import { toApiError } from "../../lib/client";
+import { jsonRequest, toApiError, toast } from "../../lib/client";
 import { confirmAction } from "../../lib/confirm";
+import { prepareMediaUpload } from "../../lib/media-upload";
 
 interface Media {
   id: string;
@@ -24,9 +24,6 @@ interface Props {
   revisions: number;
   identity: boolean;
 }
-
-const toast = (message: string, kind: "success" | "danger" = "success") =>
-  (window as Window & { toast?: (message: string, kind?: string) => void }).toast?.(message, kind);
 
 export default function MediaDetail({
   media,
@@ -52,11 +49,10 @@ export default function MediaDetail({
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(`/admin/api/media/${media.r2Key}`, {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ alt: alt.trim() || null }),
-      });
+      const res = await fetch(
+        `/admin/api/media/${media.r2Key}`,
+        jsonRequest("PATCH", { alt: alt.trim() || null }),
+      );
       if (!res.ok) throw new Error((await toApiError(res)).message);
       setSavedAlt(alt.trim());
       toast("Alt text saved.");
@@ -98,27 +94,8 @@ export default function MediaDetail({
 
     setBusy(true);
     try {
-      const { blob, width, height } = await convertToWebp(file);
-      const variants = await convertToWebpVariants(
-        file,
-        MEDIA_VARIANT_WIDTHS.filter((variantWidth) => variantWidth < width),
-        0.85,
-      );
-      const form = new FormData();
-      const name = `${file.name.replace(/\.[^.]+$/, "") || "image"}.webp`;
-      form.append("file", new File([blob], name, { type: "image/webp" }));
-      for (const variant of variants) {
-        form.append(
-          `variant-${variant.width}`,
-          new File([variant.blob], `${name.replace(/\.webp$/, "")}-${variant.width}.webp`, {
-            type: "image/webp",
-          }),
-        );
-      }
+      const { form } = await prepareMediaUpload(file, alt.trim());
       form.append("oldKey", media.r2Key);
-      form.append("width", String(width));
-      form.append("height", String(height));
-      form.append("alt", alt.trim());
       form.append("confirm", "true");
 
       const res = await fetch("/admin/api/media/replace/", { method: "POST", body: form });

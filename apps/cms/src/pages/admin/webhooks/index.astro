@@ -1,12 +1,11 @@
 ---
-import { env } from "cloudflare:workers";
-import { createContent } from "@pzz-cms/core";
 import EmptyState from "../../../components/admin/EmptyState.astro";
 import WebhookForm from "../../../components/admin/WebhookForm";
 import { StatusBadge } from "../../../components/spectrumui/status-badge";
 import AdminLayout from "../../../layouts/AdminLayout.astro";
+import { content } from "../../../lib/content";
+import { formatDateTime } from "../../../lib/date";
 
-const content = createContent(env.DB);
 const [hooks, indexNowKey] = await Promise.all([
   content.listWebhooks(),
   content.getSetting("indexnow_key"),
@@ -18,18 +17,6 @@ const deliveries = new Map(
 );
 
 const siteUrl = (await content.getSite()).url;
-const formatDateTime = (value: string | null) => {
-  if (!value) return "never";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? value
-    : new Intl.DateTimeFormat("en", {
-        day: "numeric",
-        month: "short",
-        hour: "2-digit",
-        minute: "2-digit",
-      }).format(date);
-};
 ---
 
 <AdminLayout title="Webhooks">
@@ -216,10 +203,9 @@ const formatDateTime = (value: string | null) => {
     }
 
     <script>
+        import { jsonRequest, toast } from "../../../lib/client";
         import { confirmAction } from "../../../lib/confirm";
 
-        const toast = (message: string) =>
-            (window as Window & { toast?: (message: string) => void }).toast?.(message);
 
         for (const button of document.querySelectorAll<HTMLButtonElement>("[data-secret-reveal]")) {
             button.addEventListener("click", () => {
@@ -260,11 +246,7 @@ const formatDateTime = (value: string | null) => {
                     } else if (action === "delete") {
                         res = await fetch(`/admin/api/webhooks/${id}/`, { method: "DELETE" });
                     } else {
-                        res = await fetch(`/admin/api/webhooks/${id}/`, {
-                            method: "PUT",
-                            headers: { "content-type": "application/json" },
-                            body: JSON.stringify({ active: button.dataset.next === "true" }),
-                        });
+                        res = await fetch(`/admin/api/webhooks/${id}/`, jsonRequest("PUT", { active: button.dataset.next === "true" }));
                     }
 
                     if (!res.ok) {

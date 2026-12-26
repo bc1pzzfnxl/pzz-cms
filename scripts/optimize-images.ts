@@ -11,14 +11,10 @@
  */
 import { unlink } from "node:fs/promises";
 import sharp from "sharp";
+import { parseArgs } from "./lib/args";
+import { d1Query } from "./lib/d1";
 
-const args = new Map(
-  process.argv.slice(2).map((arg) => {
-    const [key, ...rest] = arg.replace(/^--/, "").split("=");
-    return [key, rest.join("=")];
-  }),
-);
-
+const args = parseArgs();
 const origin = (args.get("origin") ?? "http://localhost:4321").replace(/\/$/, "");
 const bucket = args.get("bucket");
 const config = args.get("config") ?? "wrangler.jsonc";
@@ -32,25 +28,7 @@ if (!bucket) {
   process.exit(1);
 }
 
-const query = Bun.spawnSync(
-  [
-    "bunx",
-    "wrangler",
-    "d1",
-    "execute",
-    "DB",
-    "--remote",
-    "--config",
-    config,
-    "--json",
-    "--command",
-    "SELECT r2_key FROM media",
-  ],
-  { stdout: "pipe", stderr: "inherit" },
-);
-
-const text = query.stdout.toString();
-const rows = JSON.parse(text.slice(text.indexOf("[")))[0].results as { r2_key: string }[];
+const rows = d1Query<{ r2_key: string }>("SELECT r2_key FROM media", config);
 
 for (const row of rows) {
   const response = await fetch(`${origin}/media/${row.r2_key}/`);

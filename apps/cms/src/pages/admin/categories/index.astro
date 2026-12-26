@@ -1,10 +1,8 @@
 ---
-import { env } from "cloudflare:workers";
 import CategoryManager from "../../../components/admin/CategoryManager";
-import { createContent } from "@pzz-cms/core";
 import AdminLayout from "../../../layouts/AdminLayout.astro";
+import { content } from "../../../lib/content";
 
-const content = createContent(env.DB);
 const categories = await content.listCategories();
 ---
 

@@ -1,11 +1,9 @@
 ---
-import { env } from "cloudflare:workers";
-import { createContent } from "@pzz-cms/core";
 import { StatusBadge } from "../../../components/spectrumui/status-badge";
 import AdminLayout from "../../../layouts/AdminLayout.astro";
 import { buildQualityReport } from "../../../lib/quality";
+import { content } from "../../../lib/content";
 
-const content = createContent(env.DB);
 const report = await buildQualityReport(content);
 
 const articlesWithIssues = report.articles.filter((article) => article.issues.length > 0);
@@ -205,6 +203,7 @@ const severityClass = {
     </div>
 
     <script>
+        import { jsonRequest } from "../../../lib/client";
         const button = document.querySelector("[data-check-external]") as HTMLButtonElement | null;
         button?.addEventListener("click", async () => {
             const rows = [...document.querySelectorAll<HTMLTableRowElement>("[data-external-row]")];
@@ -226,11 +225,7 @@ const severityClass = {
             }
 
             try {
-                const response = await fetch("/admin/api/quality/links/", {
-                    method: "POST",
-                    headers: { "content-type": "application/json" },
-                    body: JSON.stringify({ urls }),
-                });
+                const response = await fetch("/admin/api/quality/links/", jsonRequest("POST", { urls }));
                 if (!response.ok) {
                     const body = (await response.json().catch(() => null)) as {
                         error?: { message?: string };

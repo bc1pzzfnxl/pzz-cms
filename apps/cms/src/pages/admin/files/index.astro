@@ -97,6 +97,7 @@ import AdminLayout from "../../../layouts/AdminLayout.astro";
     </div>
 
     <script>
+        import { jsonRequest, toast } from "../../../lib/client";
         import { mdxComponents, renderMdxToHtml } from "@pzz-cms/core";
         import { parseArticleMirror } from "@pzz-cms/core/mirror";
 
@@ -123,8 +124,6 @@ import AdminLayout from "../../../layouts/AdminLayout.astro";
 
         let pending: { name: string; raw: string; bodyHtml?: string }[] = [];
 
-        const toast = (message: string) =>
-            (window as Window & { toast?: (message: string) => void }).toast?.(message);
 
         const actionBadge = (action?: string) => {
             const label = action ?? "error";
@@ -192,11 +191,7 @@ import AdminLayout from "../../../layouts/AdminLayout.astro";
                 chosen.map(async (file) => ({ name: file.name, raw: await file.text() })),
             );
 
-            const response = await fetch("/admin/api/import/?dry=1", {
-                method: "POST",
-                headers: { "content-type": "application/json" },
-                body: JSON.stringify({ files: pending }),
-            });
+            const response = await fetch("/admin/api/import/?dry=1", jsonRequest("POST", { files: pending }));
             const body = (await response.json().catch(() => null)) as {
                 results?: ImportResult[];
                 error?: { message?: string };
@@ -289,11 +284,7 @@ import AdminLayout from "../../../layouts/AdminLayout.astro";
             }
 
             commit.textContent = "Importing…";
-            const response = await fetch("/admin/api/import/", {
-                method: "POST",
-                headers: { "content-type": "application/json" },
-                body: JSON.stringify({ files: compiled }),
-            });
+            const response = await fetch("/admin/api/import/", jsonRequest("POST", { files: compiled }));
             const body = (await response.json().catch(() => null)) as {
                 results?: ImportResult[];
                 error?: { message?: string };

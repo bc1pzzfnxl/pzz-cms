@@ -1,11 +1,12 @@
 ---
 import { ClientRouter } from "astro:transitions";
-import { env } from "cloudflare:workers";
 // src/layouts/MainLayout.astro
 import { Icon } from "astro-icon/components";
 import "../styles/fonts.css";
 import "../styles/global.css";
-import { createContent, type SiteTheme } from "@pzz-cms/core";
+import "../styles/collections.css";
+import { type SiteTheme } from "@pzz-cms/core";
+import { content } from "../lib/content";
 
 interface Props {
   title: string;
@@ -38,7 +39,6 @@ const {
   titleIsExact = false,
 } = Astro.props;
 
-const content = createContent(env.DB);
 const theme: SiteTheme = await content.getTheme();
 
 /** Six tokens per mode, exposed to CSS as the --site-* custom properties. */

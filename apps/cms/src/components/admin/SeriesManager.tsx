@@ -1,7 +1,7 @@
 import { Field, FieldLabel } from "@ui-sdk/react/field";
 import { Input } from "@ui-sdk/react/input";
 import { useState } from "react";
-import { toApiError } from "../../lib/client";
+import { jsonRequest, toApiError, toast } from "../../lib/client";
 import { confirmAction } from "../../lib/confirm";
 import { StatusBadge } from "../spectrumui/status-badge";
 
@@ -30,9 +30,6 @@ interface Props {
   initial: Series[];
 }
 
-const toast = (message: string, kind: "success" | "danger" = "success") =>
-  (window as Window & { toast?: (message: string, kind?: string) => void }).toast?.(message, kind);
-
 export default function SeriesManager({ initial }: Props) {
   const [series, setSeries] = useState(initial);
   const [name, setName] = useState("");
@@ -53,11 +50,10 @@ export default function SeriesManager({ initial }: Props) {
     setMessage(null);
     setNameIssue(null);
     try {
-      const res = await fetch("/admin/api/series/", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ name: name.trim(), description: description.trim() || null }),
-      });
+      const res = await fetch(
+        "/admin/api/series/",
+        jsonRequest("POST", { name: name.trim(), description: description.trim() || null }),
+      );
       if (!res.ok) {
         const error = await toApiError(res);
         setNameIssue(error.issueFor("name") ?? null);
@@ -74,11 +70,7 @@ export default function SeriesManager({ initial }: Props) {
   }
 
   async function update(id: string, payload: { name?: string; description?: string | null }) {
-    const res = await fetch(`/admin/api/series/${id}/`, {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(payload),
-    });
+    const res = await fetch(`/admin/api/series/${id}/`, jsonRequest("PUT", payload));
     if (!res.ok) {
       const error = await toApiError(res);
       setMessage(error.message);
@@ -115,11 +107,10 @@ export default function SeriesManager({ initial }: Props) {
     const ids = item.articles.map((article) => article.id);
     [ids[index], ids[other]] = [ids[other] as string, ids[index] as string];
 
-    const res = await fetch(`/admin/api/series/${item.id}/order/`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ articleIds: ids }),
-    });
+    const res = await fetch(
+      `/admin/api/series/${item.id}/order/`,
+      jsonRequest("POST", { articleIds: ids }),
+    );
     if (!res.ok) {
       const error = await toApiError(res);
       setMessage(error.message);

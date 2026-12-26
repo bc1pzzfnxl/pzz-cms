@@ -2,7 +2,6 @@ import { env } from "cloudflare:workers";
 import type { Article } from "@pzz-cms/core";
 import {
   type Content,
-  createContent,
   deleteMediaObjects,
   mediaKeysInHtml,
   mediaKeysInMarkdown,
@@ -21,6 +20,7 @@ import {
   seriesOrderIssue,
   validationError,
 } from "../../../../lib/api";
+import { content } from "../../../../lib/content";
 import { pingIndexNow } from "../../../../lib/indexnow";
 import { articleWebhook, dispatchWebhookEvent, runTask, siteUrl } from "../../../../lib/webhooks";
 
@@ -80,7 +80,6 @@ export const PUT: APIRoute = async ({ params, request, locals }) => {
   const id = params.id;
   if (!id) return apiError("VALIDATION", "Missing article id.", 400);
 
-  const content = createContent(env.DB);
   const existing = await content.getArticleById(id);
   if (!existing) return notFoundError("Article not found.");
 

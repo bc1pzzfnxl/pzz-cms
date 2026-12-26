@@ -1,7 +1,8 @@
 import { env } from "cloudflare:workers";
-import { createContent, deleteMediaObjects } from "@pzz-cms/core";
+import { deleteMediaObjects } from "@pzz-cms/core";
 import type { APIRoute } from "astro";
 import { apiError, apiOk, notFoundError, validationError } from "../../../../lib/api";
+import { content } from "../../../../lib/content";
 
 /** A rest param may carry a trailing slash; media keys never end with one. */
 function mediaKey(value: string | undefined): string {
@@ -12,7 +13,6 @@ export const PATCH: APIRoute = async ({ params, request }) => {
   const key = mediaKey(params.key);
   if (!key) return apiError("VALIDATION", "Missing media key.", 400);
 
-  const content = createContent(env.DB);
   if (!(await content.getMediaByKey(key))) return notFoundError("Media not found.");
 
   const body = (await request.json()) as { alt?: string | null };
@@ -29,7 +29,6 @@ export const DELETE: APIRoute = async ({ params }) => {
   const key = mediaKey(params.key);
   if (!key) return apiError("VALIDATION", "Missing media key.", 400);
 
-  const content = createContent(env.DB);
   if (!(await content.getMediaByKey(key))) return notFoundError("Media not found.");
 
   const references = await content.listMediaReferences(key);

@@ -1,7 +1,7 @@
 import { Field, FieldLabel } from "@ui-sdk/react/field";
 import { Input } from "@ui-sdk/react/input";
 import { useState } from "react";
-import { ApiError, toApiError } from "../../lib/client";
+import { ApiError, jsonRequest, toApiError, toast } from "../../lib/client";
 
 const EVENTS = [
   "article.published",
@@ -9,9 +9,6 @@ const EVENTS = [
   "article.deleted",
   "article.renamed",
 ] as const;
-
-const toast = (message: string, kind: "success" | "danger" = "success") =>
-  (window as Window & { toast?: (message: string, kind?: string) => void }).toast?.(message, kind);
 
 export default function WebhookForm() {
   const [name, setName] = useState("");
@@ -38,11 +35,10 @@ export default function WebhookForm() {
 
     setBusy(true);
     try {
-      const response = await fetch("/admin/api/webhooks/", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ name: name.trim(), url: url.trim(), secret, events }),
-      });
+      const response = await fetch(
+        "/admin/api/webhooks/",
+        jsonRequest("POST", { name: name.trim(), url: url.trim(), secret, events }),
+      );
       if (!response.ok) {
         const error = await toApiError(response);
         if (error instanceof ApiError) {

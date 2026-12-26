@@ -1,21 +1,13 @@
 ---
-import { env } from "cloudflare:workers";
-import { createContent } from "@pzz-cms/core";
 import { readingMinutes } from "@pzz-cms/core";
 import AdminLayout from "../../../layouts/AdminLayout.astro";
 import { StatusBadge } from "../../../components/spectrumui/status-badge";
+import { content } from "../../../lib/content";
+import { formatDate } from "../../../lib/date";
 
-const content = createContent(env.DB);
 const [articles, categories] = await Promise.all([content.listAll(), content.listCategories()]);
 const categoryNames = new Map(categories.map((category) => [category.id, category.name]));
 
-const formatDate = (dateStr: string | null) => {
-  if (!dateStr) return "";
-  const date = new Date(dateStr);
-  return Number.isNaN(date.getTime())
-    ? dateStr
-    : new Intl.DateTimeFormat("en", { day: "numeric", month: "short", year: "numeric" }).format(date);
-};
 
 const published = articles.filter((article) => article.status === "published").length;
 const drafts = articles.length - published;
@@ -213,6 +205,7 @@ const drafts = articles.length - published;
     </div>
 
     <script>
+        import { jsonRequest, toast } from "../../../lib/client";
         import { confirmAction } from "../../../lib/confirm";
 
         const search = document.querySelector("[data-article-search]") as HTMLInputElement | null;
@@ -236,8 +229,6 @@ const drafts = articles.length - published;
             row.querySelector<HTMLInputElement>("[data-select]");
         const boxesOfVisible = (row: HTMLTableRowElement | undefined) => (row ? boxOf(row) : null);
 
-        const toast = (message: string) =>
-            (window as Window & { toast?: (message: string) => void }).toast?.(message);
 
         const updateBulk = () => {
             if (bulkCount) bulkCount.textContent = `${selected.size} selected`;
@@ -400,11 +391,7 @@ const drafts = articles.length - published;
 
                 button.disabled = true;
                 try {
-                    const res = await fetch("/admin/api/articles/bulk/", {
-                        method: "POST",
-                        headers: { "content-type": "application/json" },
-                        body: JSON.stringify(payload),
-                    });
+                    const res = await fetch("/admin/api/articles/bulk/", jsonRequest("POST", payload));
                     if (!res.ok) {
                         const data = (await res.json().catch(() => null)) as {
                             error?: { message?: string };

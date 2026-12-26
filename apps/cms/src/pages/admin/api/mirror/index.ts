@@ -1,15 +1,13 @@
-import { env } from "cloudflare:workers";
-import { createContent } from "@pzz-cms/core";
 import { renderArticleMirror } from "@pzz-cms/core/mirror";
 import type { APIRoute } from "astro";
 import { strToU8, zipSync } from "fflate";
+import { content } from "../../../../lib/content";
 
 /**
  * Download the same `content/` mirror `content:sync` writes, ready to commit.
  * Includes drafts: only download it into a private deployment repository.
  */
 export const GET: APIRoute = async () => {
-  const content = createContent(env.DB);
   const [articles, categories, series, media] = await Promise.all([
     content.listArticles(),
     content.listCategories(),

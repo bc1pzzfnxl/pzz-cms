@@ -1,6 +1,5 @@
-import { env } from "cloudflare:workers";
-import { createContent } from "@pzz-cms/core";
 import type { APIRoute } from "astro";
+import { content } from "../lib/content";
 
 /**
  * IndexNow key file. The key lives in D1 (`settings.indexnow_key`) and is
@@ -10,7 +9,6 @@ export const GET: APIRoute = async ({ params }) => {
   const requested = params.key ?? "";
   if (!requested) return new Response("Not found", { status: 404 });
 
-  const content = createContent(env.DB);
   const key = await content.getSetting("indexnow_key");
   if (!key || requested !== key) {
     return new Response("Not found", { status: 404 });

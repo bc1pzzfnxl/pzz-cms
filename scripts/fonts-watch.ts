@@ -9,6 +9,7 @@
  * optimize-fonts.ts skips the write when the outputs are byte-identical.
  */
 import { articleSignature, dumpContentText, resolveD1Config } from "./fonts";
+import { parseArgs } from "./lib/args";
 import { optimizeFonts } from "./optimize-fonts";
 
 export interface WatchOptions {
@@ -51,12 +52,7 @@ export async function watchFonts(opts: WatchOptions = {}): Promise<void> {
 }
 
 if (import.meta.main) {
-  const args = new Map(
-    process.argv.slice(2).map((arg) => {
-      const [key, ...rest] = arg.replace(/^--/, "").split("=");
-      return [key, rest.join("=")];
-    }),
-  );
+  const args = parseArgs();
   await watchFonts({
     config: resolveD1Config(args.get("config")),
     intervalSec: args.has("interval") ? Number(args.get("interval")) : undefined,

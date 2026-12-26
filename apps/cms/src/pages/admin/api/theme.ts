@@ -1,10 +1,9 @@
-import { env } from "cloudflare:workers";
-import { createContent, isHexColor, type SiteTheme, THEME_PALETTE_KEYS } from "@pzz-cms/core";
+import { isHexColor, type SiteTheme, THEME_PALETTE_KEYS } from "@pzz-cms/core";
 import type { APIRoute } from "astro";
 import { apiOk, validationError } from "../../../lib/api";
+import { content } from "../../../lib/content";
 
 export const GET: APIRoute = async () => {
-  const content = createContent(env.DB);
   return apiOk(await content.getTheme());
 };
 
@@ -33,6 +32,5 @@ export const PUT: APIRoute = async ({ request }) => {
   }
   if (issues.length > 0) return validationError(issues);
 
-  const content = createContent(env.DB);
   return apiOk(await content.saveTheme(body as unknown as SiteTheme));
 };

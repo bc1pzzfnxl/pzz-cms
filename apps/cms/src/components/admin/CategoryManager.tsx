@@ -1,7 +1,7 @@
 import { Field, FieldLabel } from "@ui-sdk/react/field";
 import { Input } from "@ui-sdk/react/input";
 import { useState } from "react";
-import { toApiError } from "../../lib/client";
+import { jsonRequest, toApiError, toast } from "../../lib/client";
 import { confirmAction } from "../../lib/confirm";
 
 type Category = {
@@ -15,9 +15,6 @@ type Category = {
 interface Props {
   initial: Category[];
 }
-
-const toast = (message: string, kind: "success" | "danger" = "success") =>
-  (window as Window & { toast?: (message: string, kind?: string) => void }).toast?.(message, kind);
 
 export default function CategoryManager({ initial }: Props) {
   const [categories, setCategories] = useState(initial);
@@ -39,11 +36,10 @@ export default function CategoryManager({ initial }: Props) {
     setMessage(null);
     setNameIssue(null);
     try {
-      const res = await fetch("/admin/api/categories/", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ name: name.trim(), description: description.trim() || null }),
-      });
+      const res = await fetch(
+        "/admin/api/categories/",
+        jsonRequest("POST", { name: name.trim(), description: description.trim() || null }),
+      );
       if (!res.ok) {
         const error = await toApiError(res);
         setNameIssue(error.issueFor("name") ?? null);
@@ -63,11 +59,7 @@ export default function CategoryManager({ initial }: Props) {
     id: string,
     payload: { name?: string; description?: string | null; position?: number },
   ) {
-    const res = await fetch(`/admin/api/categories/${id}/`, {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(payload),
-    });
+    const res = await fetch(`/admin/api/categories/${id}/`, jsonRequest("PUT", payload));
     if (!res.ok) {
       const error = await toApiError(res);
       setMessage(error.message);

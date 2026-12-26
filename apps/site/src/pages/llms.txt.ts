@@ -1,9 +1,8 @@
-import { env } from "cloudflare:workers";
-import { createContent, renderLlmsTxt } from "@pzz-cms/core";
+import { renderLlmsTxt } from "@pzz-cms/core";
 import type { APIRoute } from "astro";
+import { content } from "../lib/content";
 
 export const GET: APIRoute = async ({ locals }) => {
-  const content = createContent(env.DB);
   const [articles, documents, categories] = await Promise.all([
     content.listPublished(),
     content.listDocuments(),

@@ -120,49 +120,43 @@ function pushOnce(issues: LintIssue[], issue: LintIssue): void {
 /** Lint one article. `bodyMdx` is parsed once, whatever the number of rules. */
 export function lintArticle(input: LintInput): LintIssue[] {
   const issues: LintIssue[] = [];
+  const report = (rule: string, severity: LintSeverity, message: string) =>
+    pushOnce(issues, { rule, severity, message });
   const metaTitle = input.metaTitle?.trim() || input.title.trim();
   const metaDescription = input.metaDescription?.trim() || input.description.trim();
 
   if (metaTitle.length === 0) {
-    pushOnce(issues, {
-      rule: "title-empty",
-      severity: "error",
-      message: "The title is empty.",
-    });
+    report("title-empty", "error", "The title is empty.");
   } else if (metaTitle.length > 60) {
-    pushOnce(issues, {
-      rule: "title-long",
-      severity: "warning",
-      message: `The title is ${metaTitle.length} characters; search results truncate after about 60.`,
-    });
+    report(
+      "title-long",
+      "warning",
+      `The title is ${metaTitle.length} characters; search results truncate after about 60.`,
+    );
   } else if (metaTitle.length < 30) {
-    pushOnce(issues, {
-      rule: "title-short",
-      severity: "info",
-      message: `The title is ${metaTitle.length} characters; 50–60 works best.`,
-    });
+    report("title-short", "info", `The title is ${metaTitle.length} characters; 50–60 works best.`);
   }
 
   if (metaDescription.length === 0) {
-    pushOnce(issues, {
-      rule: "description-empty",
-      severity: "warning",
-      message: "No description: search engines will pick their own excerpt.",
-    });
+    report(
+      "description-empty",
+      "warning",
+      "No description: search engines will pick their own excerpt.",
+    );
   } else if (metaDescription.length > 160) {
-    pushOnce(issues, {
-      rule: "description-long",
-      severity: "warning",
-      message: `The description is ${metaDescription.length} characters; results cut near 160.`,
-    });
+    report(
+      "description-long",
+      "warning",
+      `The description is ${metaDescription.length} characters; results cut near 160.`,
+    );
   }
 
   if (input.slug && slugify(input.slug) !== input.slug) {
-    pushOnce(issues, {
-      rule: "slug-ascii",
-      severity: "warning",
-      message: "The slug is not ASCII kebab-case; accents and spaces fragment URLs.",
-    });
+    report(
+      "slug-ascii",
+      "warning",
+      "The slug is not ASCII kebab-case; accents and spaces fragment URLs.",
+    );
   }
 
   const { tree, error } = parseBody(input.bodyMdx);
@@ -177,11 +171,7 @@ export function lintArticle(input: LintInput): LintIssue[] {
   if (!tree) return issues;
 
   if (input.bodyMdx.trim() === "") {
-    pushOnce(issues, {
-      rule: "body-empty",
-      severity: "warning",
-      message: "The body is empty.",
-    });
+    report("body-empty", "warning", "The body is empty.");
   }
 
   const definitions = new Map<string, string>();
@@ -200,11 +190,11 @@ export function lintArticle(input: LintInput): LintIssue[] {
       const depth = node.depth ?? 0;
       if (depth === 1) h1Count += 1;
       if (!firstHeading && depth > previousDepth + 1) {
-        pushOnce(issues, {
-          rule: "heading-skip",
-          severity: "warning",
-          message: `A heading jumps from h${previousDepth} to h${depth}; keep the outline in order.`,
-        });
+        report(
+          "heading-skip",
+          "warning",
+          `A heading jumps from h${previousDepth} to h${depth}; keep the outline in order.`,
+        );
       }
       previousDepth = depth;
       firstHeading = false;
@@ -213,36 +203,28 @@ export function lintArticle(input: LintInput): LintIssue[] {
     if (node.type === "image") {
       const alt = node.alt?.trim() ?? "";
       if (!alt) {
-        pushOnce(issues, {
-          rule: "image-alt",
-          severity: "error",
-          message: "An image has no alt text.",
-        });
+        report("image-alt", "error", "An image has no alt text.");
       }
       if (node.url && /^https?:\/\//i.test(node.url)) {
-        pushOnce(issues, {
-          rule: "image-remote",
-          severity: "warning",
-          message: "A remote image bypasses the WebP/R2 pipeline; upload it instead.",
-        });
+        report(
+          "image-remote",
+          "warning",
+          "A remote image bypasses the WebP/R2 pipeline; upload it instead.",
+        );
       }
     }
 
     if (node.type === "imageReference") {
       const url = node.identifier ? definitions.get(node.identifier) : undefined;
       if (!(node.alt ?? "").trim()) {
-        pushOnce(issues, {
-          rule: "image-alt",
-          severity: "error",
-          message: "An image has no alt text.",
-        });
+        report("image-alt", "error", "An image has no alt text.");
       }
       if (url && /^https?:\/\//i.test(url)) {
-        pushOnce(issues, {
-          rule: "image-remote",
-          severity: "warning",
-          message: "A remote image bypasses the WebP/R2 pipeline; upload it instead.",
-        });
+        report(
+          "image-remote",
+          "warning",
+          "A remote image bypasses the WebP/R2 pipeline; upload it instead.",
+        );
       }
     }
 
@@ -251,18 +233,10 @@ export function lintArticle(input: LintInput): LintIssue[] {
         node.type === "link" ? (node.url ?? "") : (definitions.get(node.identifier ?? "") ?? "");
       const label = textOf(node).trim().toLowerCase();
       if (!href.trim()) {
-        pushOnce(issues, {
-          rule: "link-empty",
-          severity: "error",
-          message: "A link has no target.",
-        });
+        report("link-empty", "error", "A link has no target.");
       }
       if (VAGUE_LINK_TEXT.has(label)) {
-        pushOnce(issues, {
-          rule: "link-text",
-          severity: "info",
-          message: `The link text “${label}” says nothing about its destination.`,
-        });
+        report("link-text", "info", `The link text “${label}” says nothing about its destination.`);
       }
     }
 
@@ -270,40 +244,32 @@ export function lintArticle(input: LintInput): LintIssue[] {
       if (node.name === "img") {
         const alt = jsxAttribute(node, "alt");
         if (!alt?.trim()) {
-          pushOnce(issues, {
-            rule: "image-alt",
-            severity: "error",
-            message: "An image has no alt text.",
-          });
+          report("image-alt", "error", "An image has no alt text.");
         }
         const src = jsxAttribute(node, "src");
         if (src && /^https?:\/\//i.test(src)) {
-          pushOnce(issues, {
-            rule: "image-remote",
-            severity: "warning",
-            message: "A remote image bypasses the WebP/R2 pipeline; upload it instead.",
-          });
+          report(
+            "image-remote",
+            "warning",
+            "A remote image bypasses the WebP/R2 pipeline; upload it instead.",
+          );
         }
       }
       if (node.name === "a") {
         const href = jsxAttribute(node, "href");
         if (!href?.trim()) {
-          pushOnce(issues, {
-            rule: "link-empty",
-            severity: "error",
-            message: "A link has no target.",
-          });
+          report("link-empty", "error", "A link has no target.");
         }
       }
     }
   });
 
   if (h1Count > 0) {
-    pushOnce(issues, {
-      rule: "heading-h1",
-      severity: "warning",
-      message: "The body has an h1; the article layout already renders the title as h1.",
-    });
+    report(
+      "heading-h1",
+      "warning",
+      "The body has an h1; the article layout already renders the title as h1.",
+    );
   }
 
   return issues;

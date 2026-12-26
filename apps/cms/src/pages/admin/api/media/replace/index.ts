@@ -1,6 +1,5 @@
 import { env } from "cloudflare:workers";
 import {
-  createContent,
   deleteMediaObjects,
   mediaObjectKey,
   mediaVariantKey,
@@ -9,6 +8,7 @@ import {
 } from "@pzz-cms/core";
 import type { APIRoute } from "astro";
 import { apiError, apiOk, notFoundError, validationError } from "../../../../../lib/api";
+import { content } from "../../../../../lib/content";
 
 /**
  * Replace an image: upload it under a new key, rewrite every reference (article
@@ -18,7 +18,6 @@ import { apiError, apiOk, notFoundError, validationError } from "../../../../../
  * derived dimensions and the site re-derives them from the new media row.
  */
 export const POST: APIRoute = async ({ request }) => {
-  const content = createContent(env.DB);
   const form = await request.formData();
 
   const oldKey = String(form.get("oldKey") ?? "");

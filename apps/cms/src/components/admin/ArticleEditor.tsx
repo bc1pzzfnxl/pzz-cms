@@ -27,10 +27,7 @@ import {
 } from "@mdxeditor/editor";
 import {
   type ArticleRevisionSummary,
-  convertToWebp,
-  convertToWebpVariants,
   countWords,
-  MEDIA_VARIANT_WIDTHS,
   mdxComponents,
   normalizeMdxJsx,
   optimizeBodyImages,
@@ -42,8 +39,10 @@ import { Field, FieldLabel } from "@ui-sdk/react/field";
 import { Input } from "@ui-sdk/react/input";
 import { Textarea } from "@ui-sdk/react/textarea";
 import { useEffect, useRef, useState } from "react";
-import { ApiError, toApiError } from "../../lib/client";
+import { ApiError, jsonRequest, toApiError, toast } from "../../lib/client";
 import { confirmAction } from "../../lib/confirm";
+import { formatEditorDate } from "../../lib/date";
+import { prepareMediaUpload } from "../../lib/media-upload";
 import { StatusBadge } from "../spectrumui/status-badge";
 import InsertMenu from "./InsertMenu";
 
@@ -104,188 +103,65 @@ interface RecoveryDraft {
   noindex: boolean;
 }
 
-const formatEditorDate = (value: string | null) => {
-  if (!value) return "—";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? value
-    : new Intl.DateTimeFormat("en", { day: "numeric", month: "short", year: "numeric" }).format(
-        date,
-      );
-};
-
 /**
  * Raw JSX must survive the rich-text editor. Without descriptors MDXEditor
  * treats `<Callout>` as HTML and escapes it to `\<Callout...\>`, which the MDX
  * compiler then renders as text. Register every component authors may write.
  */
+type JsxPropSpec = { name: string; type: "string" | "expression"; required?: boolean };
+
+/** Parse `name`, `name*` (required string) and `@name` (expression) props. */
+function propSpec(spec: string): JsxPropSpec[] {
+  return spec
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((token) => {
+      const required = token.endsWith("*");
+      const core = required ? token.slice(0, -1) : token;
+      if (core.startsWith("@")) {
+        return {
+          name: core.slice(1),
+          type: "expression" as const,
+          ...(required ? { required } : {}),
+        };
+      }
+      return { name: core, type: "string" as const, ...(required ? { required } : {}) };
+    });
+}
+
+function jsxDescriptor(
+  name: string,
+  spec: string,
+  options: { kind?: "flow" | "text"; children?: boolean } = {},
+): JsxComponentDescriptor {
+  return {
+    name,
+    kind: options.kind ?? "flow",
+    props: propSpec(spec) as JsxComponentDescriptor["props"],
+    hasChildren: options.children ?? true,
+    Editor: GenericJsxEditor,
+  };
+}
+
 const jsxComponentDescriptors: JsxComponentDescriptor[] = [
-  {
-    name: "Callout",
-    kind: "flow",
-    props: [
-      { name: "type", type: "string" },
-      { name: "title", type: "string" },
-      { name: "corner", type: "string" },
-      { name: "className", type: "string" },
-    ],
-    hasChildren: true,
-    Editor: GenericJsxEditor,
-  },
-  {
-    name: "Quote",
-    kind: "flow",
-    props: [
-      { name: "by", type: "string" },
-      { name: "source", type: "string" },
-      { name: "title", type: "string" },
-      { name: "corner", type: "string" },
-      { name: "className", type: "string" },
-    ],
-    hasChildren: true,
-    Editor: GenericJsxEditor,
-  },
-  {
-    name: "Steps",
-    kind: "flow",
-    props: [
-      { name: "title", type: "string" },
-      { name: "corner", type: "string" },
-      { name: "className", type: "string" },
-    ],
-    hasChildren: true,
-    Editor: GenericJsxEditor,
-  },
-  {
-    name: "Terminal",
-    kind: "flow",
-    props: [
-      { name: "title", type: "string" },
-      { name: "prompt", type: "string" },
-      { name: "corner", type: "string" },
-      { name: "className", type: "string" },
-    ],
-    hasChildren: true,
-    Editor: GenericJsxEditor,
-  },
-  {
-    name: "Faq",
-    kind: "flow",
-    props: [
-      { name: "title", type: "string" },
-      { name: "entries", type: "expression" },
-      { name: "palette", type: "string" },
-      { name: "corner", type: "string" },
-      { name: "className", type: "string" },
-    ],
-    hasChildren: true,
-    Editor: GenericJsxEditor,
-  },
-  {
-    name: "Figure",
-    kind: "flow",
-    props: [
-      { name: "src", type: "string", required: true },
-      { name: "alt", type: "string", required: true },
-      { name: "caption", type: "string" },
-      { name: "credit", type: "string" },
-      { name: "href", type: "string" },
-      { name: "width", type: "string" },
-      { name: "height", type: "string" },
-      { name: "className", type: "string" },
-    ],
-    hasChildren: false,
-    Editor: GenericJsxEditor,
-  },
-  {
-    name: "GraphCompare",
-    kind: "flow",
-    props: [
-      { name: "title", type: "string", required: true },
-      { name: "columns", type: "expression" },
-      { name: "rows", type: "expression" },
-      { name: "accent", type: "string" },
-      { name: "palette", type: "string" },
-      { name: "corner", type: "string" },
-      { name: "className", type: "string" },
-    ],
-    hasChildren: true,
-    Editor: GenericJsxEditor,
-  },
-  {
-    name: "GraphStat",
-    kind: "flow",
-    props: [
-      { name: "title", type: "string", required: true },
-      { name: "items", type: "expression" },
-      { name: "corner", type: "string" },
-      { name: "className", type: "string" },
-    ],
-    hasChildren: true,
-    Editor: GenericJsxEditor,
-  },
-  {
-    name: "GraphTable",
-    kind: "flow",
-    props: [
-      { name: "title", type: "string", required: true },
-      { name: "headers", type: "expression" },
-      { name: "rows", type: "expression" },
-      { name: "footer", type: "expression" },
-      { name: "align", type: "expression" },
-      { name: "corner", type: "string" },
-      { name: "className", type: "string" },
-    ],
-    hasChildren: true,
-    Editor: GenericJsxEditor,
-  },
-  {
-    name: "GraphTimeline",
-    kind: "flow",
-    props: [
-      { name: "title", type: "string", required: true },
-      { name: "events", type: "expression" },
-      { name: "palette", type: "string" },
-      { name: "corner", type: "string" },
-      { name: "className", type: "string" },
-    ],
-    hasChildren: true,
-    Editor: GenericJsxEditor,
-  },
-  {
-    name: "Stat",
+  jsxDescriptor("Callout", "type title corner className"),
+  jsxDescriptor("Quote", "by source title corner className"),
+  jsxDescriptor("Steps", "title corner className"),
+  jsxDescriptor("Terminal", "title prompt corner className"),
+  jsxDescriptor("Faq", "title @entries palette corner className"),
+  jsxDescriptor("Figure", "src* alt* caption credit href width height className", {
+    children: false,
+  }),
+  jsxDescriptor("GraphCompare", "title* @columns @rows accent palette corner className"),
+  jsxDescriptor("GraphStat", "title* @items corner className"),
+  jsxDescriptor("GraphTable", "title* @headers @rows @footer @align corner className"),
+  jsxDescriptor("GraphTimeline", "title* @events palette corner className"),
+  jsxDescriptor("Stat", "@value* format currency locale suffix", {
     kind: "text",
-    props: [
-      { name: "value", type: "expression", required: true },
-      { name: "format", type: "string" },
-      { name: "currency", type: "string" },
-      { name: "locale", type: "string" },
-      { name: "suffix", type: "string" },
-    ],
-    hasChildren: false,
-    Editor: GenericJsxEditor,
-  },
-  {
-    name: "Reveal",
-    kind: "text",
-    props: [],
-    hasChildren: true,
-    Editor: GenericJsxEditor,
-  },
-  {
-    name: "Verse",
-    kind: "flow",
-    props: [
-      { name: "reference", type: "string", required: true },
-      { name: "version", type: "string" },
-      { name: "original", type: "string" },
-      { name: "originalLabel", type: "string" },
-      { name: "href", type: "string" },
-      { name: "className", type: "string" },
-    ],
-    hasChildren: true,
-    Editor: GenericJsxEditor,
-  },
+    children: false,
+  }),
+  jsxDescriptor("Reveal", "", { kind: "text" }),
+  jsxDescriptor("Verse", "reference* version original originalLabel href className"),
 ];
 
 const componentNames = Object.keys(mdxComponents);
@@ -421,27 +297,7 @@ export default function ArticleEditor({ initial, categories, series, snippets, s
   }, [bodyMdx, mediaDims]);
 
   async function uploadMedia(file: File, alt: string) {
-    const { blob, width, height } = await convertToWebp(file);
-    const variants = await convertToWebpVariants(
-      file,
-      MEDIA_VARIANT_WIDTHS.filter((variantWidth) => variantWidth < width),
-      0.85,
-    );
-    const form = new FormData();
-    const name = `${file.name.replace(/\.[^.]+$/, "") || "image"}.webp`;
-    form.append("file", new File([blob], name, { type: "image/webp" }));
-    for (const variant of variants) {
-      form.append(
-        `variant-${variant.width}`,
-        new File([variant.blob], `${name.replace(/\.webp$/, "")}-${variant.width}.webp`, {
-          type: "image/webp",
-        }),
-      );
-    }
-    form.append("width", String(width));
-    form.append("height", String(height));
-    form.append("alt", alt);
-
+    const { form } = await prepareMediaUpload(file, alt);
     const res = await fetch("/admin/api/media/", { method: "POST", body: form });
     if (!res.ok) {
       const err = await toApiError(res);
@@ -517,11 +373,7 @@ export default function ArticleEditor({ initial, categories, series, snippets, s
 
       const res = await fetch(
         articleId ? `/admin/api/articles/${articleId}/` : "/admin/api/articles/",
-        {
-          method: articleId ? "PUT" : "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(payload),
-        },
+        jsonRequest(articleId ? "PUT" : "POST", payload),
       );
 
       if (!res.ok) {
@@ -547,9 +399,7 @@ export default function ArticleEditor({ initial, categories, series, snippets, s
         setLastSavedAt(new Date());
         setMessage(null);
         channelRef.current?.postMessage({ type: "saved", id: data.id, rev: data.rev });
-        if (!options.silent) {
-          (window as Window & { toast?: (message: string) => void }).toast?.("Saved.");
-        }
+        if (!options.silent) toast("Saved.");
       }
       return data;
     } catch (error) {
@@ -775,11 +625,7 @@ export default function ArticleEditor({ initial, categories, series, snippets, s
       }
       const data = (await res.json()) as { url: string };
       window.open(data.url, "_blank", "noopener");
-      if (rotate) {
-        (window as Window & { toast?: (message: string) => void }).toast?.(
-          "Preview link regenerated.",
-        );
-      }
+      if (rotate) toast("Preview link regenerated.");
     } finally {
       setBusy(false);
     }
@@ -830,11 +676,7 @@ export default function ArticleEditor({ initial, categories, series, snippets, s
     try {
       const res = await fetch(
         `/admin/api/articles/${articleId}/revisions/${revision.id}/restore/`,
-        {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ rev }),
-        },
+        jsonRequest("POST", { rev }),
       );
       if (!res.ok) {
         setMessage((await toApiError(res)).message);
@@ -852,11 +694,10 @@ export default function ArticleEditor({ initial, categories, series, snippets, s
 
     setBusy(true);
     try {
-      const res = await fetch(`/admin/api/articles/${saved.id}/status/`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ status: next }),
-      });
+      const res = await fetch(
+        `/admin/api/articles/${saved.id}/status/`,
+        jsonRequest("POST", { status: next }),
+      );
       if (!res.ok) {
         const err = await toApiError(res);
         setMessage(err.message);
