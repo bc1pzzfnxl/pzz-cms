@@ -49,16 +49,3 @@ export async function toApiError(response: Response): Promise<ApiError> {
 
   return new ApiError(code, message, issues, response.status);
 }
-
-/** `fetch` for the admin API: JSON in, JSON out, typed errors. */
-export async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const headers = new Headers(init?.headers);
-  headers.set("accept", "application/json");
-  if (init?.body !== undefined && !(init.body instanceof FormData)) {
-    headers.set("content-type", "application/json");
-  }
-
-  const response = await fetch(url, { ...init, headers });
-  if (!response.ok) throw await toApiError(response);
-  return (await response.json()) as T;
-}
