@@ -1,7 +1,6 @@
-import { env } from "cloudflare:workers";
-import { createContent } from "@pzz-cms/core";
 import type { APIRoute } from "astro";
 import { apiOk, validationError } from "../../../../../lib/api";
+import { content } from "../../../../../lib/content";
 import { pingIndexNow } from "../../../../../lib/indexnow";
 import {
   articleWebhook,
@@ -59,7 +58,6 @@ export const POST: APIRoute = async ({ request, locals }) => {
     categoryId = body.categoryId;
   }
 
-  const content = createContent(env.DB);
   if (action === "category" && !(await content.getCategoryById(categoryId as string))) {
     return validationError([{ path: "categoryId", message: "Unknown category." }]);
   }

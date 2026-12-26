@@ -1,10 +1,8 @@
 ---
-import { env } from "cloudflare:workers";
-import { createContent } from "@pzz-cms/core";
 import MainLayout from "../../layouts/MainLayout.astro";
 import { absoluteUrl, breadcrumbSchema, collectionPageSchema } from "@pzz-cms/core";
+import { content } from "../../lib/content";
 
-const content = createContent(env.DB);
 const slug = Astro.params.slug ?? "";
 const category = await content.getCategoryBySlug(slug);
 

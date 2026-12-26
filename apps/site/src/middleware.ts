@@ -1,6 +1,5 @@
 import { defineMiddleware } from "astro:middleware";
-import { env } from "cloudflare:workers";
-import { createContent } from "@pzz-cms/core";
+import { content } from "./lib/content";
 
 /**
  * Canonicalize page URLs to the trailing-slash form (`trailingSlash` is
@@ -22,7 +21,6 @@ export const onRequest = defineMiddleware(async (context, next) => {
   }
 
   if (!isStaticAsset(pathname)) {
-    const content = createContent(env.DB);
     context.locals.site = await content.getSite();
   }
 

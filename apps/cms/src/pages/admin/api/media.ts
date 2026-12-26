@@ -1,10 +1,10 @@
 import { env } from "cloudflare:workers";
-import { createContent, mediaObjectKey, mediaVariantKey } from "@pzz-cms/core";
+import { mediaObjectKey, mediaVariantKey } from "@pzz-cms/core";
 import type { APIRoute } from "astro";
 import { apiError, apiOk, validationError } from "../../../lib/api";
+import { content } from "../../../lib/content";
 
 export const GET: APIRoute = async () => {
-  const content = createContent(env.DB);
   const media = await content.listMedia();
   return apiOk(
     media.map((row) => ({
@@ -17,7 +17,6 @@ export const GET: APIRoute = async () => {
 };
 
 export const POST: APIRoute = async ({ request }) => {
-  const content = createContent(env.DB);
   const form = await request.formData();
 
   const file = form.get("file");

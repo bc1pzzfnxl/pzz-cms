@@ -1,7 +1,6 @@
-import { env } from "cloudflare:workers";
-import { createContent } from "@pzz-cms/core";
 import type { APIRoute } from "astro";
 import { strToU8, zipSync } from "fflate";
+import { content } from "../../../../lib/content";
 import { buildExport, bundleToFiles } from "../../../../lib/export";
 
 /**
@@ -10,7 +9,6 @@ import { buildExport, bundleToFiles } from "../../../../lib/export";
  * `media.json` (ADR-free convenience endpoint; see docs/backup.md).
  */
 export const GET: APIRoute = async ({ request }) => {
-  const content = createContent(env.DB);
   const bundle = await buildExport(content);
   const format = new URL(request.url).searchParams.get("format") ?? "json";
   const filename = `pzz-export-${new Date().toISOString().slice(0, 10)}`;

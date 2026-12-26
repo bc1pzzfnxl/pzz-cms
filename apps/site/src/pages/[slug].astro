@@ -1,16 +1,14 @@
 ---
-import { env } from "cloudflare:workers";
 import { JsonDocumentView } from "@pzz-cms/core";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { createContent } from "@pzz-cms/core";
 import MainLayout from "../layouts/MainLayout.astro";
 import { mediaPublicPath, MEDIA_SIZES, mediaSrcSet } from "@pzz-cms/core";
 import { absoluteUrl, blogPostingSchema, breadcrumbSchema, creativeWorkSchema } from "@pzz-cms/core";
 import { resolveArticleMeta } from "@pzz-cms/core";
 import ArticleView from "../components/ArticleView.astro";
+import { content } from "../lib/content";
 
-const content = createContent(env.DB);
 const slug = Astro.params.slug ?? "";
 
 const article = await content.getPublishedBySlug(slug);

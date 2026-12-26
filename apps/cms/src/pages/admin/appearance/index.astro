@@ -1,11 +1,9 @@
 ---
 import "@pzz-cms/core/styles/site-reading.css";
-import { env } from "cloudflare:workers";
-import { createContent } from "@pzz-cms/core";
 import AppearanceEditor from "../../../components/admin/AppearanceEditor";
 import AdminLayout from "../../../layouts/AdminLayout.astro";
+import { content } from "../../../lib/content";
 
-const content = createContent(env.DB);
 const theme = await content.getTheme();
 ---
 

@@ -1,10 +1,8 @@
 ---
-import { env } from "cloudflare:workers";
-import { createContent } from "@pzz-cms/core";
 import SiteIdentityForm from "../../../components/admin/SiteIdentityForm";
 import AdminLayout from "../../../layouts/AdminLayout.astro";
+import { content } from "../../../lib/content";
 
-const content = createContent(env.DB);
 const site = await content.getSite();
 ---
 

@@ -1,11 +1,9 @@
 ---
-import { env } from "cloudflare:workers";
-import { createContent } from "@pzz-cms/core";
 import { readingMinutes } from "@pzz-cms/core";
 import AdminLayout from "../../../layouts/AdminLayout.astro";
 import { StatusBadge } from "../../../components/spectrumui/status-badge";
+import { content } from "../../../lib/content";
 
-const content = createContent(env.DB);
 const [articles, categories] = await Promise.all([content.listAll(), content.listCategories()]);
 const categoryNames = new Map(categories.map((category) => [category.id, category.name]));
 

@@ -1,8 +1,8 @@
-import { env } from "cloudflare:workers";
-import { type Article, createContent, type LintIssue, lintArticle } from "@pzz-cms/core";
+import { type Article, type LintIssue, lintArticle } from "@pzz-cms/core";
 import { parseArticleMirror } from "@pzz-cms/core/mirror";
 import type { APIRoute } from "astro";
 import { apiOk, validationError } from "../../../../lib/api";
+import { content } from "../../../../lib/content";
 import { pingIndexNow } from "../../../../lib/indexnow";
 import {
   articleWebhook,
@@ -90,7 +90,6 @@ function sameContent(existing: Article, next: Article): boolean {
 }
 
 export const POST: APIRoute = async ({ request, url, locals }) => {
-  const content = createContent(env.DB);
   const body = (await request.json().catch(() => ({}))) as { files?: unknown };
   const parsed = readFiles(body.files);
   if (parsed.error) return validationError([{ path: "files", message: parsed.error }]);

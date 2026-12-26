@@ -1,10 +1,8 @@
 ---
-import { env } from "cloudflare:workers";
 import DocumentEditor from "../../../components/admin/DocumentEditor";
-import { createContent } from "@pzz-cms/core";
 import AdminLayout from "../../../layouts/AdminLayout.astro";
+import { content } from "../../../lib/content";
 
-const content = createContent(env.DB);
 const id = Astro.params.id ?? "";
 const document = await content.getDocumentById(id);
 

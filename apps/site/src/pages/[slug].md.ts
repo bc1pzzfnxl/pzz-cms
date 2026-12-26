@@ -1,6 +1,6 @@
-import { env } from "cloudflare:workers";
-import { absoluteUrl, createContent } from "@pzz-cms/core";
+import { absoluteUrl } from "@pzz-cms/core";
 import type { APIRoute } from "astro";
+import { content } from "../lib/content";
 
 /**
  * Markdown source of one article, for agents and humans who prefer the file
@@ -8,7 +8,6 @@ import type { APIRoute } from "astro";
  */
 export const GET: APIRoute = async ({ params, locals }) => {
   const slug = params.slug ?? "";
-  const content = createContent(env.DB);
   const article = await content.getPublishedBySlug(slug);
   if (!article) return new Response("Not found", { status: 404 });
 

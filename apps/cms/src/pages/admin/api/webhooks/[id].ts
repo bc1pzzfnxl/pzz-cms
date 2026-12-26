@@ -1,7 +1,6 @@
-import { env } from "cloudflare:workers";
-import { createContent } from "@pzz-cms/core";
 import type { APIRoute } from "astro";
 import { apiError, apiOk, notFoundError, validationError } from "../../../../lib/api";
+import { content } from "../../../../lib/content";
 import { parseWebhookBody } from "../../../../lib/webhooks";
 
 interface UpdateBody {
@@ -16,7 +15,6 @@ export const PUT: APIRoute = async ({ params, request }) => {
   const id = params.id;
   if (!id) return apiError("VALIDATION", "Missing webhook id.", 400);
 
-  const content = createContent(env.DB);
   if (!(await content.getWebhookById(id))) return notFoundError("Webhook not found.");
 
   const body = (await request.json().catch(() => ({}))) as UpdateBody;
@@ -34,7 +32,6 @@ export const DELETE: APIRoute = async ({ params }) => {
   const id = params.id;
   if (!id) return apiError("VALIDATION", "Missing webhook id.", 400);
 
-  const content = createContent(env.DB);
   if (!(await content.getWebhookById(id))) return notFoundError("Webhook not found.");
 
   await content.deleteWebhook(id);

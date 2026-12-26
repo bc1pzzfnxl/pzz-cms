@@ -1,10 +1,9 @@
-import { env } from "cloudflare:workers";
-import { absoluteUrl, createContent, mediaPublicPath } from "@pzz-cms/core";
+import { absoluteUrl, mediaPublicPath } from "@pzz-cms/core";
 import type { APIRoute } from "astro";
+import { content } from "../lib/content";
 
 /** JSON Feed 1.1, next to the RSS feed. */
 export const GET: APIRoute = async ({ locals }) => {
-  const content = createContent(env.DB);
   const articles = (await content.listPublishedArticles()).filter((article) => !article.noindex);
 
   const feed = {

@@ -1,7 +1,6 @@
-import { env } from "cloudflare:workers";
-import { createContent } from "@pzz-cms/core";
 import type { APIRoute } from "astro";
 import { apiError, apiOk, notFoundError, validationError } from "../../../../lib/api";
+import { content } from "../../../../lib/content";
 
 interface UpdateBody {
   name?: string;
@@ -14,7 +13,6 @@ export const PUT: APIRoute = async ({ params, request }) => {
   const id = params.id;
   if (!id) return apiError("VALIDATION", "Missing category id.", 400);
 
-  const content = createContent(env.DB);
   if (!(await content.getCategoryById(id))) return notFoundError("Category not found.");
 
   const body = (await request.json()) as UpdateBody;
@@ -36,7 +34,6 @@ export const DELETE: APIRoute = async ({ params }) => {
   const id = params.id;
   if (!id) return apiError("VALIDATION", "Missing category id.", 400);
 
-  const content = createContent(env.DB);
   if (!(await content.getCategoryById(id))) return notFoundError("Category not found.");
 
   await content.deleteCategory(id);

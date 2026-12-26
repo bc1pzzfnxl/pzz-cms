@@ -1,11 +1,9 @@
 ---
-import { env } from "cloudflare:workers";
-import { createContent } from "@pzz-cms/core";
 import DocumentUpload from "../../../components/admin/DocumentUpload";
 import AdminLayout from "../../../layouts/AdminLayout.astro";
 import { StatusBadge } from "../../../components/spectrumui/status-badge";
+import { content } from "../../../lib/content";
 
-const content = createContent(env.DB);
 const documents = await content.listDocuments();
 
 const formatDate = (dateStr: string | null) => {

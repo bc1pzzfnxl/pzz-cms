@@ -1,7 +1,6 @@
-import { env } from "cloudflare:workers";
-import { createContent } from "@pzz-cms/core";
 import type { APIRoute } from "astro";
 import { apiOk, issues, requiredText, validationError } from "../../../../lib/api";
+import { content } from "../../../../lib/content";
 
 interface Body {
   filename?: string;
@@ -11,7 +10,6 @@ interface Body {
 }
 
 export const POST: APIRoute = async ({ request }) => {
-  const content = createContent(env.DB);
   const body = (await request.json()) as Body;
 
   const problems = issues(

@@ -1,10 +1,8 @@
 ---
-import { env } from "cloudflare:workers";
-import { createContent } from "@pzz-cms/core";
 import AdminLayout from "../../layouts/AdminLayout.astro";
 import { StatusBadge } from "../../components/spectrumui/status-badge";
+import { content } from "../../lib/content";
 
-const content = createContent(env.DB);
 const [stats, attention] = await Promise.all([content.getStats(), content.getAttention()]);
 
 const formatDate = (dateStr: string | null) => {

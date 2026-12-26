@@ -1,10 +1,8 @@
 ---
-import { env } from "cloudflare:workers";
-import { createContent } from "@pzz-cms/core";
 import MainLayout from "../layouts/MainLayout.astro";
 import { websiteSchema } from "@pzz-cms/core";
+import { content } from "../lib/content";
 
-const content = createContent(env.DB);
 const posts = await content.listPublished();
 const categories = await content.listCategories();
 

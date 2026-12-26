@@ -1,11 +1,9 @@
 ---
-import { env } from "cloudflare:workers";
-import { createContent } from "@pzz-cms/core";
 import MediaDetail from "../../../components/admin/MediaDetail";
 import { StatusBadge } from "../../../components/spectrumui/status-badge";
 import AdminLayout from "../../../layouts/AdminLayout.astro";
+import { content } from "../../../lib/content";
 
-const content = createContent(env.DB);
 const key = (Astro.params.key ?? "").replace(/\/+$/, "");
 const media = key ? await content.getMediaByKey(key) : null;
 

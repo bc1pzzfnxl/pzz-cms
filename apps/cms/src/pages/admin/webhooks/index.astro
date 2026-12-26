@@ -1,12 +1,10 @@
 ---
-import { env } from "cloudflare:workers";
-import { createContent } from "@pzz-cms/core";
 import EmptyState from "../../../components/admin/EmptyState.astro";
 import WebhookForm from "../../../components/admin/WebhookForm";
 import { StatusBadge } from "../../../components/spectrumui/status-badge";
 import AdminLayout from "../../../layouts/AdminLayout.astro";
+import { content } from "../../../lib/content";
 
-const content = createContent(env.DB);
 const [hooks, indexNowKey] = await Promise.all([
   content.listWebhooks(),
   content.getSetting("indexnow_key"),

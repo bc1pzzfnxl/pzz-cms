@@ -1,11 +1,9 @@
 ---
-import { env } from "cloudflare:workers";
-import { createContent } from "@pzz-cms/core";
 import EmptyState from "../../../components/admin/EmptyState.astro";
 import RedirectForm from "../../../components/admin/RedirectForm";
 import AdminLayout from "../../../layouts/AdminLayout.astro";
+import { content } from "../../../lib/content";
 
-const content = createContent(env.DB);
 const redirects = await content.listRedirects();
 
 const formatDateTime = (value: string | null) => {
