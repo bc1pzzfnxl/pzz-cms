@@ -8,14 +8,10 @@
  * text-only: old revisions may reference an image removed here.
  */
 import { mediaObjectKeys } from "@pzz-cms/core";
+import { parseArgs } from "./lib/args";
+import { d1Query } from "./lib/d1";
 
-const args = new Map(
-  process.argv.slice(2).map((arg) => {
-    const [key, ...rest] = arg.replace(/^--/, "").split("=");
-    return [key, rest.join("=")];
-  }),
-);
-
+const args = parseArgs();
 const config = args.get("config") ?? "wrangler.deploy.jsonc";
 const bucket = args.get("bucket");
 const days = Number(args.get("days") ?? 7);
@@ -26,30 +22,7 @@ if (!bucket) {
   process.exit(1);
 }
 
-function query<T>(sql: string): T[] {
-  const result = Bun.spawnSync(
-    [
-      "bunx",
-      "wrangler",
-      "d1",
-      "execute",
-      "DB",
-      "--remote",
-      "--config",
-      config,
-      "--json",
-      "--command",
-      sql,
-    ],
-    { stdout: "pipe", stderr: "inherit" },
-  );
-  if (result.exitCode !== 0) throw new Error(`D1 query failed: ${sql}`);
-
-  const text = result.stdout.toString();
-  const start = text.indexOf("[");
-  if (start === -1) throw new Error(`Unexpected D1 output: ${text.slice(0, 200)}`);
-  return (JSON.parse(text.slice(start))[0].results ?? []) as T[];
-}
+const query = <T>(sql: string) => d1Query<T>(sql, config);
 
 const media = query<{ r2_key: string; created_at: string }>(
   "SELECT r2_key, created_at FROM media ORDER BY created_at ASC",

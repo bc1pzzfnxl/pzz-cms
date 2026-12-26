@@ -188,48 +188,7 @@ function Graph({
   );
 }
 
-export type {
-  GraphItemComponent,
-  MdAlign,
-  MdTable,
-} from "../../lib/graph-markdown";
-export {
-  childElements,
-  childItems,
-  childNodes,
-  childrenOf,
-  defineItem,
-  dropLead,
-  dropText,
-  elementsOf,
-  firstToken,
-  fraction,
-  GRAPH_HOST_TAGS,
-  hasHost,
-  headingSections,
-  hostOf,
-  isHost,
-  itemParts,
-  itemText,
-  labeledTable,
-  linesOf,
-  listItems,
-  nestedList,
-  numberOf,
-  numbers,
-  paragraphsOf,
-  runs,
-  seriesOf,
-  sourceText,
-  splitDash,
-  splitLabel,
-  tableOf,
-  takeText,
-  textOf,
-  typeName,
-  unlazy,
-  words,
-} from "../../lib/graph-markdown";
+export * from "../../lib/graph-markdown";
 export type { CellProps, RowProps };
 export {
   alignsOf,

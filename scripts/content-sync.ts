@@ -12,15 +12,10 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { mediaKeysInMarkdown } from "@pzz-cms/core";
 import { renderArticleMirror } from "@pzz-cms/core/mirror";
+import { parseArgs } from "./lib/args";
 import { d1Query } from "./lib/d1";
 
-const args = new Map(
-  process.argv.slice(2).map((arg) => {
-    const [key, ...rest] = arg.replace(/^--/, "").split("=");
-    return [key, rest.join("=")];
-  }),
-);
-
+const args = parseArgs();
 const config = args.get("config") ?? "wrangler.deploy.jsonc";
 const outDir = args.get("out") ?? "content";
 const all = args.has("all");
