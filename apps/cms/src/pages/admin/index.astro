@@ -65,7 +65,7 @@ const issues = [
 const nothingToFix = issues.length === 0 && attention.staleDraftCount === 0;
 ---
 
-<AdminLayout title="Overview">
+<AdminLayout title="Overview" stats={stats}>
     <div class="mb-8 flex flex-wrap items-end justify-between gap-4">
         <div>
             <div class="mb-1.5 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
