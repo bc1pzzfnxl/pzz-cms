@@ -7,11 +7,10 @@ import { formatDate } from "../../lib/date";
 const [stats, attention] = await Promise.all([content.getStats(), content.getAttention()]);
 
 
+const MONTH_FORMAT = new Intl.DateTimeFormat("en", { month: "short", timeZone: "UTC" });
 const formatMonth = (month: string) => {
   const date = new Date(`${month}-01T00:00:00Z`);
-  return Number.isNaN(date.getTime())
-    ? month
-    : new Intl.DateTimeFormat("en", { month: "short", timeZone: "UTC" }).format(date);
+  return Number.isNaN(date.getTime()) ? month : MONTH_FORMAT.format(date);
 };
 
 const plural = (count: number, one: string, many: string) =>
