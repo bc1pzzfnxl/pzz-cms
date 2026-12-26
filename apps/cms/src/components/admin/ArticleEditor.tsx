@@ -41,6 +41,7 @@ import { Textarea } from "@ui-sdk/react/textarea";
 import { useEffect, useRef, useState } from "react";
 import { ApiError, toApiError, toast } from "../../lib/client";
 import { confirmAction } from "../../lib/confirm";
+import { formatEditorDate } from "../../lib/date";
 import { prepareMediaUpload } from "../../lib/media-upload";
 import { StatusBadge } from "../spectrumui/status-badge";
 import InsertMenu from "./InsertMenu";
@@ -101,16 +102,6 @@ interface RecoveryDraft {
   canonicalUrl: string;
   noindex: boolean;
 }
-
-const formatEditorDate = (value: string | null) => {
-  if (!value) return "—";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? value
-    : new Intl.DateTimeFormat("en", { day: "numeric", month: "short", year: "numeric" }).format(
-        date,
-      );
-};
 
 /**
  * Raw JSX must survive the rich-text editor. Without descriptors MDXEditor

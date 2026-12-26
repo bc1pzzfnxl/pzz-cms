@@ -3,17 +3,11 @@ import { readingMinutes } from "@pzz-cms/core";
 import AdminLayout from "../../../layouts/AdminLayout.astro";
 import { StatusBadge } from "../../../components/spectrumui/status-badge";
 import { content } from "../../../lib/content";
+import { formatDate } from "../../../lib/date";
 
 const [articles, categories] = await Promise.all([content.listAll(), content.listCategories()]);
 const categoryNames = new Map(categories.map((category) => [category.id, category.name]));
 
-const formatDate = (dateStr: string | null) => {
-  if (!dateStr) return "";
-  const date = new Date(dateStr);
-  return Number.isNaN(date.getTime())
-    ? dateStr
-    : new Intl.DateTimeFormat("en", { day: "numeric", month: "short", year: "numeric" }).format(date);
-};
 
 const published = articles.filter((article) => article.status === "published").length;
 const drafts = articles.length - published;

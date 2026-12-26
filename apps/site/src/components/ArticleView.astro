@@ -10,6 +10,7 @@ import {
   TOC_MIN_HEADINGS,
   withHeadingIds,
 } from "@pzz-cms/core";
+import { formatDate } from "../lib/date";
 
 /**
  * The article half of a public page: breadcrumb, title, date, cover, table of
@@ -47,17 +48,6 @@ for (const key of mediaKeysInHtml(article.bodyHtml)) {
   }
 }
 
-const formatDate = (dateStr?: string | null) => {
-  if (!dateStr) return "";
-  const date = new Date(dateStr);
-  return Number.isNaN(date.getTime())
-    ? dateStr
-    : new Intl.DateTimeFormat("fr-FR", {
-        day: "numeric",
-        month: "long",
-        year: "numeric",
-      }).format(date);
-};
 
 const publishDate = formatDate(article.publishedAt);
 const modifiedDate = formatDate(article.updatedAt);

@@ -2,6 +2,7 @@
 import MainLayout from "../../layouts/MainLayout.astro";
 import { absoluteUrl, breadcrumbSchema, collectionPageSchema } from "@pzz-cms/core";
 import { content } from "../../lib/content";
+import { formatDate } from "../../lib/date";
 
 const slug = Astro.params.slug ?? "";
 const category = await content.getCategoryBySlug(slug);
@@ -37,17 +38,6 @@ const schemas = category
     ]
   : [];
 
-const formatDate = (dateStr?: string | null) => {
-  if (!dateStr) return "";
-  const date = new Date(dateStr);
-  return Number.isNaN(date.getTime())
-    ? dateStr
-    : new Intl.DateTimeFormat(Astro.locals.site.locale, {
-        day: "numeric",
-        month: "long",
-        year: "numeric",
-      }).format(date);
-};
 ---
 
 <MainLayout
@@ -76,7 +66,7 @@ const formatDate = (dateStr?: string | null) => {
                                     <a class="category-link" href={`/${post.slug}/`}>
                                         <span class="category-title">{post.title}</span>
                                         <time datetime={post.publishedAt ?? undefined}>
-                                            {formatDate(post.publishedAt)}
+                                            {formatDate(post.publishedAt, Astro.locals.site.locale)}
                                         </time>
                                     </a>
                                     {post.description && (

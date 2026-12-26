@@ -3,6 +3,7 @@ import MediaDetail from "../../../components/admin/MediaDetail";
 import { StatusBadge } from "../../../components/spectrumui/status-badge";
 import AdminLayout from "../../../layouts/AdminLayout.astro";
 import { content } from "../../../lib/content";
+import { formatDate } from "../../../lib/date";
 
 const key = (Astro.params.key ?? "").replace(/\/+$/, "");
 const media = key ? await content.getMediaByKey(key) : null;
@@ -20,16 +21,6 @@ const usage =
 const fileName = media?.r2Key.split("/").pop() ?? key;
 const publicUrl = media ? `/media/${media.r2Key}` : "";
 
-const formatDate = (value: string) => {
-    const date = new Date(value);
-    return Number.isNaN(date.getTime())
-        ? value
-        : new Intl.DateTimeFormat("en", {
-              day: "numeric",
-              month: "short",
-              year: "numeric",
-          }).format(date);
-};
 ---
 
 <AdminLayout title={fileName}>

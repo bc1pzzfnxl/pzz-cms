@@ -8,6 +8,7 @@ import { absoluteUrl, blogPostingSchema, breadcrumbSchema, creativeWorkSchema } 
 import { resolveArticleMeta } from "@pzz-cms/core";
 import ArticleView from "../components/ArticleView.astro";
 import { content } from "../lib/content";
+import { formatDate } from "../lib/date";
 
 const slug = Astro.params.slug ?? "";
 
@@ -45,13 +46,6 @@ const image = article?.ogImageKey
   ? absoluteUrl(Astro.locals.site.url, mediaPublicPath(article.ogImageKey))
   : Astro.locals.site.defaultCover;
 
-const formatDate = (dateStr?: string | null) => {
-  if (!dateStr) return "";
-  const date = new Date(dateStr);
-  return Number.isNaN(date.getTime())
-    ? dateStr
-    : new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric" }).format(date);
-};
 
 const publishDate = formatDate(article?.publishedAt ?? document?.publishedAt);
 const modifiedDate = formatDate(article?.updatedAt ?? document?.updatedAt);
