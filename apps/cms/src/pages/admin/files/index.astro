@@ -97,6 +97,7 @@ import AdminLayout from "../../../layouts/AdminLayout.astro";
     </div>
 
     <script>
+        import { toast } from "../../../lib/client";
         import { mdxComponents, renderMdxToHtml } from "@pzz-cms/core";
         import { parseArticleMirror } from "@pzz-cms/core/mirror";
 
@@ -123,8 +124,6 @@ import AdminLayout from "../../../layouts/AdminLayout.astro";
 
         let pending: { name: string; raw: string; bodyHtml?: string }[] = [];
 
-        const toast = (message: string) =>
-            (window as Window & { toast?: (message: string) => void }).toast?.(message);
 
         const actionBadge = (action?: string) => {
             const label = action ?? "error";

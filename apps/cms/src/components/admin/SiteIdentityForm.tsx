@@ -3,15 +3,12 @@ import { Field, FieldLabel } from "@ui-sdk/react/field";
 import { Input } from "@ui-sdk/react/input";
 import { Textarea } from "@ui-sdk/react/textarea";
 import { useEffect, useState } from "react";
-import { toApiError } from "../../lib/client";
+import { toApiError, toast } from "../../lib/client";
 import { confirmAction } from "../../lib/confirm";
 
 interface Props {
   initial: SiteConfig;
 }
-
-const toast = (message: string, kind: "success" | "danger" = "success") =>
-  (window as Window & { toast?: (message: string, kind?: string) => void }).toast?.(message, kind);
 
 const normalize = (site: SiteConfig): SiteConfig => ({
   ...site,

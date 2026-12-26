@@ -139,6 +139,7 @@ const unused = media.filter((item) => (usage[item.r2Key] ?? 0) === 0).length;
     </p>
 
     <script>
+        import { toast } from "../../../lib/client";
         const search = document.querySelector("[data-media-search]") as HTMLInputElement | null;
         const filter = document.querySelector("[data-media-filter]") as HTMLSelectElement | null;
         const countLabel = document.querySelector("[data-media-count]");
@@ -174,8 +175,6 @@ const unused = media.filter((item) => (usage[item.r2Key] ?? 0) === 0).length;
         filter?.addEventListener("change", apply);
         apply();
 
-        const toast = (message: string) =>
-            (window as Window & { toast?: (message: string) => void }).toast?.(message);
 
         const copy = async (text: string, message: string, button: HTMLButtonElement) => {
             try {

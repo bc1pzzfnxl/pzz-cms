@@ -1,7 +1,7 @@
 import { Field, FieldLabel } from "@ui-sdk/react/field";
 import { Input } from "@ui-sdk/react/input";
 import { useState } from "react";
-import { toApiError } from "../../lib/client";
+import { toApiError, toast } from "../../lib/client";
 import { confirmAction } from "../../lib/confirm";
 import { StatusBadge } from "../spectrumui/status-badge";
 
@@ -29,9 +29,6 @@ type Series = {
 interface Props {
   initial: Series[];
 }
-
-const toast = (message: string, kind: "success" | "danger" = "success") =>
-  (window as Window & { toast?: (message: string, kind?: string) => void }).toast?.(message, kind);
 
 export default function SeriesManager({ initial }: Props) {
   const [series, setSeries] = useState(initial);

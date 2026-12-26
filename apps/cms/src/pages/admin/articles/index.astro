@@ -211,6 +211,7 @@ const drafts = articles.length - published;
     </div>
 
     <script>
+        import { toast } from "../../../lib/client";
         import { confirmAction } from "../../../lib/confirm";
 
         const search = document.querySelector("[data-article-search]") as HTMLInputElement | null;
@@ -234,8 +235,6 @@ const drafts = articles.length - published;
             row.querySelector<HTMLInputElement>("[data-select]");
         const boxesOfVisible = (row: HTMLTableRowElement | undefined) => (row ? boxOf(row) : null);
 
-        const toast = (message: string) =>
-            (window as Window & { toast?: (message: string) => void }).toast?.(message);
 
         const updateBulk = () => {
             if (bulkCount) bulkCount.textContent = `${selected.size} selected`;

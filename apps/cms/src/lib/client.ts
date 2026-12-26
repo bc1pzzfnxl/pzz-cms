@@ -49,3 +49,7 @@ export async function toApiError(response: Response): Promise<ApiError> {
 
   return new ApiError(code, message, issues, response.status);
 }
+
+/** Show a toast from a React island or an Astro page script. */
+export const toast = (message: string, kind: "success" | "danger" = "success") =>
+  (window as Window & { toast?: (message: string, kind?: string) => void }).toast?.(message, kind);

@@ -1,7 +1,7 @@
 import { Field, FieldLabel } from "@ui-sdk/react/field";
 import { Input } from "@ui-sdk/react/input";
 import { useState } from "react";
-import { toApiError } from "../../lib/client";
+import { toApiError, toast } from "../../lib/client";
 import { confirmAction } from "../../lib/confirm";
 
 type Category = {
@@ -15,9 +15,6 @@ type Category = {
 interface Props {
   initial: Category[];
 }
-
-const toast = (message: string, kind: "success" | "danger" = "success") =>
-  (window as Window & { toast?: (message: string, kind?: string) => void }).toast?.(message, kind);
 
 export default function CategoryManager({ initial }: Props) {
   const [categories, setCategories] = useState(initial);

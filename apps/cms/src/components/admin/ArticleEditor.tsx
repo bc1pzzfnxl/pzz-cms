@@ -27,10 +27,7 @@ import {
 } from "@mdxeditor/editor";
 import {
   type ArticleRevisionSummary,
-  convertToWebp,
-  convertToWebpVariants,
   countWords,
-  MEDIA_VARIANT_WIDTHS,
   mdxComponents,
   normalizeMdxJsx,
   optimizeBodyImages,
@@ -42,8 +39,9 @@ import { Field, FieldLabel } from "@ui-sdk/react/field";
 import { Input } from "@ui-sdk/react/input";
 import { Textarea } from "@ui-sdk/react/textarea";
 import { useEffect, useRef, useState } from "react";
-import { ApiError, toApiError } from "../../lib/client";
+import { ApiError, toApiError, toast } from "../../lib/client";
 import { confirmAction } from "../../lib/confirm";
+import { prepareMediaUpload } from "../../lib/media-upload";
 import { StatusBadge } from "../spectrumui/status-badge";
 import InsertMenu from "./InsertMenu";
 
@@ -421,27 +419,7 @@ export default function ArticleEditor({ initial, categories, series, snippets, s
   }, [bodyMdx, mediaDims]);
 
   async function uploadMedia(file: File, alt: string) {
-    const { blob, width, height } = await convertToWebp(file);
-    const variants = await convertToWebpVariants(
-      file,
-      MEDIA_VARIANT_WIDTHS.filter((variantWidth) => variantWidth < width),
-      0.85,
-    );
-    const form = new FormData();
-    const name = `${file.name.replace(/\.[^.]+$/, "") || "image"}.webp`;
-    form.append("file", new File([blob], name, { type: "image/webp" }));
-    for (const variant of variants) {
-      form.append(
-        `variant-${variant.width}`,
-        new File([variant.blob], `${name.replace(/\.webp$/, "")}-${variant.width}.webp`, {
-          type: "image/webp",
-        }),
-      );
-    }
-    form.append("width", String(width));
-    form.append("height", String(height));
-    form.append("alt", alt);
-
+    const { form } = await prepareMediaUpload(file, alt);
     const res = await fetch("/admin/api/media/", { method: "POST", body: form });
     if (!res.ok) {
       const err = await toApiError(res);
@@ -547,9 +525,7 @@ export default function ArticleEditor({ initial, categories, series, snippets, s
         setLastSavedAt(new Date());
         setMessage(null);
         channelRef.current?.postMessage({ type: "saved", id: data.id, rev: data.rev });
-        if (!options.silent) {
-          (window as Window & { toast?: (message: string) => void }).toast?.("Saved.");
-        }
+        if (!options.silent) toast("Saved.");
       }
       return data;
     } catch (error) {
@@ -775,11 +751,7 @@ export default function ArticleEditor({ initial, categories, series, snippets, s
       }
       const data = (await res.json()) as { url: string };
       window.open(data.url, "_blank", "noopener");
-      if (rotate) {
-        (window as Window & { toast?: (message: string) => void }).toast?.(
-          "Preview link regenerated.",
-        );
-      }
+      if (rotate) toast("Preview link regenerated.");
     } finally {
       setBusy(false);
     }

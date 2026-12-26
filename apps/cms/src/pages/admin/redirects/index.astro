@@ -94,10 +94,9 @@ const totalHits = redirects.reduce((sum, redirect) => sum + redirect.hits, 0);
     }
 
     <script>
+        import { toast } from "../../../lib/client";
         import { confirmAction } from "../../../lib/confirm";
 
-        const toast = (message: string) =>
-            (window as Window & { toast?: (message: string) => void }).toast?.(message);
 
         for (const button of document.querySelectorAll<HTMLButtonElement>("[data-redirect-delete]")) {
             button.addEventListener("click", async () => {

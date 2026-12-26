@@ -1,7 +1,7 @@
 import { Field, FieldLabel } from "@ui-sdk/react/field";
 import { Input } from "@ui-sdk/react/input";
 import { useState } from "react";
-import { ApiError, toApiError } from "../../lib/client";
+import { ApiError, toApiError, toast } from "../../lib/client";
 
 const EVENTS = [
   "article.published",
@@ -9,9 +9,6 @@ const EVENTS = [
   "article.deleted",
   "article.renamed",
 ] as const;
-
-const toast = (message: string, kind: "success" | "danger" = "success") =>
-  (window as Window & { toast?: (message: string, kind?: string) => void }).toast?.(message, kind);
 
 export default function WebhookForm() {
   const [name, setName] = useState("");
