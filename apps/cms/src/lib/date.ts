@@ -1,4 +1,15 @@
 const DATE: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric" };
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
+function formatter(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = JSON.stringify(options);
+  let value = formatters.get(key);
+  if (!value) {
+    value = new Intl.DateTimeFormat("en", options);
+    formatters.set(key, value);
+  }
+  return value;
+}
 
 /** Format a date for the admin (English short month, raw value on invalid dates). */
 export function formatDate(
@@ -7,7 +18,7 @@ export function formatDate(
 ): string {
   if (!value) return "";
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat("en", options).format(date);
+  return Number.isNaN(date.getTime()) ? value : formatter(options).format(date);
 }
 
 /** Article editor dates use an em dash when there is no date yet. */

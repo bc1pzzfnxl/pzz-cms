@@ -416,11 +416,19 @@ export function createContent(db: Database): Content {
       if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
     };
 
-    const { results: articles } = await allRows<{
-      og_image_key: string | null;
-      body_mdx: string;
-      body_html: string;
-    }>("SELECT og_image_key, body_mdx, body_html FROM articles");
+    const [{ results: articles }, { results: documents }, { results: snippets }, siteRow] =
+      await Promise.all([
+        allRows<{
+          og_image_key: string | null;
+          body_mdx: string;
+          body_html: string;
+        }>("SELECT og_image_key, body_mdx, body_html FROM articles"),
+        allRows<{ body_json: string }>("SELECT body_json FROM documents"),
+        allRows<{ body_mdx: string }>("SELECT body_mdx FROM snippets"),
+        // The site logo and default cover are media keys too: an image used there
+        // is not an orphan, and `media:gc` must keep it.
+        firstRow<{ value: string }>("SELECT value FROM settings WHERE key = 'site'"),
+      ]);
     for (const row of articles) {
       const keys = new Set<string>();
       if (row.og_image_key) keys.add(row.og_image_key);
@@ -428,28 +436,14 @@ export function createContent(db: Database): Content {
       for (const key of mediaKeysInMarkdown(row.body_mdx)) keys.add(key);
       for (const key of keys) add(key);
     }
-
-    const { results: documents } = await allRows<{ body_json: string }>(
-      "SELECT body_json FROM documents",
-    );
     for (const row of documents) {
       const keys = new Set(mediaKeysInMarkdown(row.body_json));
       for (const key of keys) add(key);
     }
-
-    const { results: snippets } = await allRows<{ body_mdx: string }>(
-      "SELECT body_mdx FROM snippets",
-    );
     for (const row of snippets) {
       const keys = new Set(mediaKeysInMarkdown(row.body_mdx));
       for (const key of keys) add(key);
     }
-
-    // The site logo and default cover are media keys too: an image used there
-    // is not an orphan, and `media:gc` must keep it.
-    const siteRow = await firstRow<{ value: string }>(
-      "SELECT value FROM settings WHERE key = 'site'",
-    );
     if (siteRow) {
       const site = parseSiteConfig(siteRow.value);
       add(mediaKeyFromImageUrl(site.logo));
@@ -1385,62 +1379,65 @@ export function createContent(db: Database): Content {
     },
 
     async getStats() {
-      const count = async (sql: string) => (await firstRow<{ n: number }>(sql))?.n ?? 0;
-
-      const [
-        articlesPublished,
-        articlesDraft,
-        documentsPublished,
-        documentsDraft,
-        media,
-        categories,
-        series,
-        snippets,
-      ] = await Promise.all([
-        count("SELECT COUNT(*) AS n FROM articles WHERE status = 'published'"),
-        count("SELECT COUNT(*) AS n FROM articles WHERE status = 'draft'"),
-        count("SELECT COUNT(*) AS n FROM documents WHERE status = 'published'"),
-        count("SELECT COUNT(*) AS n FROM documents WHERE status = 'draft'"),
-        count("SELECT COUNT(*) AS n FROM media"),
-        count("SELECT COUNT(*) AS n FROM categories"),
-        count("SELECT COUNT(*) AS n FROM series"),
-        count("SELECT COUNT(*) AS n FROM snippets"),
-      ]);
-
-      const { results: months } = await allRows<{
-        month: string;
-        n: number;
-      }>(`SELECT substr(published_at, 1, 7) AS month, COUNT(*) AS n
-           FROM articles
-           WHERE status = 'published' AND published_at IS NOT NULL
-           GROUP BY month
-           ORDER BY month DESC
-           LIMIT 6`);
-
-      const { results: perCategory } = await allRows<{
-        id: string;
-        name: string;
-        n: number;
-      }>(`SELECT c.id AS id, c.name AS name, COUNT(a.id) AS n
-           FROM categories c
-           LEFT JOIN articles a ON a.category_id = c.id AND a.status = 'published'
-           GROUP BY c.id
-           ORDER BY n DESC, c.position ASC, c.name ASC`);
-
-      const { results: recent } =
-        await allRows<AdminSummaryRow>(`SELECT id, slug, title, description, status, category_id, published_at, updated_at,
-                  og_image_key, body_mdx
-           FROM articles
-           ORDER BY updated_at DESC
-           LIMIT 5`);
+      const [counts, { results: months }, { results: perCategory }, { results: recent }] =
+        await Promise.all([
+          firstRow<{
+            articles_published: number;
+            articles_draft: number;
+            documents_published: number;
+            documents_draft: number;
+            media_count: number;
+            category_count: number;
+            series_count: number;
+            snippet_count: number;
+          }>(
+            `SELECT
+              (SELECT COUNT(*) FROM articles WHERE status = 'published') AS articles_published,
+              (SELECT COUNT(*) FROM articles WHERE status = 'draft') AS articles_draft,
+              (SELECT COUNT(*) FROM documents WHERE status = 'published') AS documents_published,
+              (SELECT COUNT(*) FROM documents WHERE status = 'draft') AS documents_draft,
+              (SELECT COUNT(*) FROM media) AS media_count,
+              (SELECT COUNT(*) FROM categories) AS category_count,
+              (SELECT COUNT(*) FROM series) AS series_count,
+              (SELECT COUNT(*) FROM snippets) AS snippet_count`,
+          ),
+          allRows<{ month: string; n: number }>(
+            `SELECT substr(published_at, 1, 7) AS month, COUNT(*) AS n
+             FROM articles
+             WHERE status = 'published' AND published_at IS NOT NULL
+             GROUP BY month
+             ORDER BY month DESC
+             LIMIT 6`,
+          ),
+          allRows<{ id: string; name: string; n: number }>(
+            `SELECT c.id AS id, c.name AS name, COUNT(a.id) AS n
+             FROM categories c
+             LEFT JOIN articles a ON a.category_id = c.id AND a.status = 'published'
+             GROUP BY c.id
+             ORDER BY n DESC, c.position ASC, c.name ASC`,
+          ),
+          allRows<AdminSummaryRow>(
+            `SELECT id, slug, title, description, status, category_id, published_at, updated_at,
+                    og_image_key, body_mdx
+             FROM articles
+             ORDER BY updated_at DESC
+             LIMIT 5`,
+          ),
+        ]);
 
       return {
-        articles: { published: articlesPublished, draft: articlesDraft },
-        documents: { published: documentsPublished, draft: documentsDraft },
-        media,
-        categories,
-        series,
-        snippets,
+        articles: {
+          published: counts?.articles_published ?? 0,
+          draft: counts?.articles_draft ?? 0,
+        },
+        documents: {
+          published: counts?.documents_published ?? 0,
+          draft: counts?.documents_draft ?? 0,
+        },
+        media: counts?.media_count ?? 0,
+        categories: counts?.category_count ?? 0,
+        series: counts?.series_count ?? 0,
+        snippets: counts?.snippet_count ?? 0,
         publicationsByMonth: months.map((row) => ({ month: row.month, count: row.n })).reverse(),
         byCategory: perCategory.map((row) => ({ id: row.id, name: row.name, count: row.n })),
         recent: recent.map(toAdminSummary),
@@ -1450,34 +1447,27 @@ export function createContent(db: Database): Content {
     async getAttention() {
       const threshold = new Date(Date.now() - STALE_DRAFT_DAYS * 86_400_000).toISOString();
 
-      const [stale, staleCount, missingDescription, missingCover] = await Promise.all([
+      const [stale, counts, { results: altRows }, { results: mediaRows }] = await Promise.all([
         allRows<{ id: string; title: string; slug: string; updated_at: string }>(
           "SELECT id, title, slug, updated_at FROM articles WHERE status = 'draft' AND updated_at < ? ORDER BY updated_at ASC LIMIT 5",
           threshold,
         ),
-        firstRow<{ n: number }>(
-          "SELECT COUNT(*) AS n FROM articles WHERE status = 'draft' AND updated_at < ?",
+        firstRow<{ stale_count: number; missing_description: number; missing_cover: number }>(
+          `SELECT
+            (SELECT COUNT(*) FROM articles WHERE status = 'draft' AND updated_at < ?) AS stale_count,
+            (SELECT COUNT(*) FROM articles WHERE status = 'published' AND (description IS NULL OR trim(description) = '')) AS missing_description,
+            (SELECT COUNT(*) FROM articles WHERE status = 'published' AND og_image_key IS NULL) AS missing_cover`,
           threshold,
         ),
-        firstRow<{ n: number }>(
-          "SELECT COUNT(*) AS n FROM articles WHERE status = 'published' AND (description IS NULL OR trim(description) = '')",
-        ),
-        firstRow<{ n: number }>(
-          "SELECT COUNT(*) AS n FROM articles WHERE status = 'published' AND og_image_key IS NULL",
-        ),
-      ]);
-
-      const { results: altRows } = await allRows<{ body_mdx: string }>(
-        "SELECT body_mdx FROM articles WHERE status = 'published'",
-      );
-      const missingAlt = altRows.filter((row) => hasImageWithoutAlt(row.body_mdx)).length;
-
-      // Media nothing points at any more: one scan of every body, compared
-      // with the media table. Cheap for a blog and avoids a query per file.
-      const [referenced, mediaRows] = await Promise.all([
-        mediaReferenceCounts(),
+        allRows<{ body_mdx: string }>("SELECT body_mdx FROM articles WHERE status = 'published'"),
         allRows<{ r2_key: string }>("SELECT r2_key FROM media"),
       ]);
+      const missingAlt = altRows.filter((row) => hasImageWithoutAlt(row.body_mdx)).length;
+
+      // Nothing in the media table means no orphan; otherwise scan every body
+      // once and compare with the media rows (cheap for a blog, no per-file query).
+      const referenced =
+        mediaRows.length > 0 ? await mediaReferenceCounts() : new Map<string, number>();
 
       return {
         staleDrafts: stale.results.map(
@@ -1488,11 +1478,11 @@ export function createContent(db: Database): Content {
             updatedAt: row.updated_at,
           }),
         ),
-        staleDraftCount: staleCount?.n ?? 0,
-        missingDescription: missingDescription?.n ?? 0,
-        missingCover: missingCover?.n ?? 0,
+        staleDraftCount: counts?.stale_count ?? 0,
+        missingDescription: counts?.missing_description ?? 0,
+        missingCover: counts?.missing_cover ?? 0,
         missingAlt,
-        orphanMedia: mediaRows.results.filter((row) => !referenced.has(row.r2_key)).length,
+        orphanMedia: mediaRows.filter((row) => !referenced.has(row.r2_key)).length,
       };
     },
 

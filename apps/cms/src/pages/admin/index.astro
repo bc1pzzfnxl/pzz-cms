@@ -4,14 +4,17 @@ import { StatusBadge } from "../../components/spectrumui/status-badge";
 import { content } from "../../lib/content";
 import { formatDate } from "../../lib/date";
 
-const [stats, attention] = await Promise.all([content.getStats(), content.getAttention()]);
+const [stats, attention, site] = await Promise.all([
+  content.getStats(),
+  content.getAttention(),
+  content.getSite(),
+]);
 
 
+const MONTH_FORMAT = new Intl.DateTimeFormat("en", { month: "short", timeZone: "UTC" });
 const formatMonth = (month: string) => {
   const date = new Date(`${month}-01T00:00:00Z`);
-  return Number.isNaN(date.getTime())
-    ? month
-    : new Intl.DateTimeFormat("en", { month: "short", timeZone: "UTC" }).format(date);
+  return Number.isNaN(date.getTime()) ? month : MONTH_FORMAT.format(date);
 };
 
 const plural = (count: number, one: string, many: string) =>
@@ -65,7 +68,7 @@ const issues = [
 const nothingToFix = issues.length === 0 && attention.staleDraftCount === 0;
 ---
 
-<AdminLayout title="Overview">
+<AdminLayout title="Overview" stats={stats} site={site}>
     <div class="mb-8 flex flex-wrap items-end justify-between gap-4">
         <div>
             <div class="mb-1.5 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">

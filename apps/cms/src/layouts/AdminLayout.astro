@@ -5,17 +5,23 @@ import AdminToaster from "../components/admin/AdminToaster";
 import ConfirmHost from "../components/admin/ConfirmHost";
 import MobileNav from "../components/admin/MobileNav";
 import ThemeToggle from "../components/admin/ThemeToggle";
+import type { DashboardStats, SiteConfig } from "@pzz-cms/core";
 import { isRemoteRequest } from "../lib/environment";
 import { content } from "../lib/content";
 
 interface Props {
   title: string;
+  stats?: DashboardStats;
+  site?: SiteConfig;
 }
 
-const { title } = Astro.props;
+const { title, stats: providedStats, site: providedSite } = Astro.props;
 // The CMS is local-only: "/" here is the admin origin, not the public site.
 // The public identity comes from D1.
-const [stats, site] = await Promise.all([content.getStats(), content.getSite()]);
+const [stats, site] = await Promise.all([
+  providedStats ?? content.getStats(),
+  providedSite ?? content.getSite(),
+]);
 const siteUrl = site.url;
 // `admin:prod` serves the admin through Wrangler's remote proxy; warn loudly
 // and let the e2e global setup refuse to run there.
