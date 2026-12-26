@@ -303,6 +303,10 @@ export function createContent(db: Database): Content {
   const allRows = <T>(sql: string, ...values: unknown[]) => statement(sql, ...values).all<T>();
   const firstRow = <T>(sql: string, ...values: unknown[]) => statement(sql, ...values).first<T>();
   const runSql = (sql: string, ...values: unknown[]) => statement(sql, ...values).run();
+  function setField(sets: string[], values: unknown[], column: string, value: unknown): void {
+    sets.push(`${column} = ?`);
+    values.push(value);
+  }
   async function getArticleById(id: string): Promise<Article | null> {
     const row = await firstRow<ArticleRow>(
       `SELECT ${ARTICLE_COLUMNS} FROM articles WHERE id = ?`,
@@ -1045,10 +1049,7 @@ export function createContent(db: Database): Content {
       const sets: string[] = [];
       const values: unknown[] = [];
 
-      if (input.title !== undefined) {
-        sets.push("title = ?");
-        values.push(input.title);
-      }
+      if (input.title !== undefined) setField(sets, values, "title", input.title);
       if (input.slug !== undefined) {
         const current = await getArticleById(id);
         const base = slugify(input.slug);
@@ -1062,26 +1063,11 @@ export function createContent(db: Database): Content {
         sets.push("slug = ?");
         values.push(nextSlug);
       }
-      if (input.description !== undefined) {
-        sets.push("description = ?");
-        values.push(input.description);
-      }
-      if (input.bodyMdx !== undefined) {
-        sets.push("body_mdx = ?");
-        values.push(input.bodyMdx);
-      }
-      if (input.bodyHtml !== undefined) {
-        sets.push("body_html = ?");
-        values.push(input.bodyHtml);
-      }
-      if (input.ogImageKey !== undefined) {
-        sets.push("og_image_key = ?");
-        values.push(input.ogImageKey);
-      }
-      if (input.categoryId !== undefined) {
-        sets.push("category_id = ?");
-        values.push(input.categoryId);
-      }
+      if (input.description !== undefined) setField(sets, values, "description", input.description);
+      if (input.bodyMdx !== undefined) setField(sets, values, "body_mdx", input.bodyMdx);
+      if (input.bodyHtml !== undefined) setField(sets, values, "body_html", input.bodyHtml);
+      if (input.ogImageKey !== undefined) setField(sets, values, "og_image_key", input.ogImageKey);
+      if (input.categoryId !== undefined) setField(sets, values, "category_id", input.categoryId);
       if (input.seriesId !== undefined) {
         sets.push("series_id = ?");
         values.push(input.seriesId);
@@ -1102,22 +1088,13 @@ export function createContent(db: Database): Content {
         sets.push("series_order = ?");
         values.push(input.seriesOrder);
       }
-      if (input.metaTitle !== undefined) {
-        sets.push("meta_title = ?");
-        values.push(input.metaTitle?.trim() || null);
-      }
-      if (input.metaDescription !== undefined) {
-        sets.push("meta_description = ?");
-        values.push(input.metaDescription?.trim() || null);
-      }
-      if (input.canonicalUrl !== undefined) {
-        sets.push("canonical_url = ?");
-        values.push(input.canonicalUrl?.trim() || null);
-      }
-      if (input.noindex !== undefined) {
-        sets.push("noindex = ?");
-        values.push(input.noindex ? 1 : 0);
-      }
+      if (input.metaTitle !== undefined)
+        setField(sets, values, "meta_title", input.metaTitle?.trim() || null);
+      if (input.metaDescription !== undefined)
+        setField(sets, values, "meta_description", input.metaDescription?.trim() || null);
+      if (input.canonicalUrl !== undefined)
+        setField(sets, values, "canonical_url", input.canonicalUrl?.trim() || null);
+      if (input.noindex !== undefined) setField(sets, values, "noindex", input.noindex ? 1 : 0);
 
       sets.push("updated_at = ?", "rev = rev + 1");
       values.push(now());
@@ -1398,18 +1375,9 @@ export function createContent(db: Database): Content {
     async updateRevisionContent(id, input) {
       const sets: string[] = [];
       const values: unknown[] = [];
-      if (input.bodyMdx !== undefined) {
-        sets.push("body_mdx = ?");
-        values.push(input.bodyMdx);
-      }
-      if (input.bodyHtml !== undefined) {
-        sets.push("body_html = ?");
-        values.push(input.bodyHtml);
-      }
-      if (input.ogImageKey !== undefined) {
-        sets.push("og_image_key = ?");
-        values.push(input.ogImageKey);
-      }
+      if (input.bodyMdx !== undefined) setField(sets, values, "body_mdx", input.bodyMdx);
+      if (input.bodyHtml !== undefined) setField(sets, values, "body_html", input.bodyHtml);
+      if (input.ogImageKey !== undefined) setField(sets, values, "og_image_key", input.ogImageKey);
       if (sets.length === 0) return;
 
       values.push(id);
@@ -1624,26 +1592,11 @@ export function createContent(db: Database): Content {
       const sets: string[] = [];
       const values: unknown[] = [];
 
-      if (input.name !== undefined) {
-        sets.push("name = ?");
-        values.push(input.name);
-      }
-      if (input.url !== undefined) {
-        sets.push("url = ?");
-        values.push(input.url);
-      }
-      if (input.secret !== undefined) {
-        sets.push("secret = ?");
-        values.push(input.secret);
-      }
-      if (input.events !== undefined) {
-        sets.push("events = ?");
-        values.push(input.events.join(","));
-      }
-      if (input.active !== undefined) {
-        sets.push("active = ?");
-        values.push(input.active ? 1 : 0);
-      }
+      if (input.name !== undefined) setField(sets, values, "name", input.name);
+      if (input.url !== undefined) setField(sets, values, "url", input.url);
+      if (input.secret !== undefined) setField(sets, values, "secret", input.secret);
+      if (input.events !== undefined) setField(sets, values, "events", input.events.join(","));
+      if (input.active !== undefined) setField(sets, values, "active", input.active ? 1 : 0);
 
       if (sets.length > 0) {
         values.push(id);
@@ -1761,10 +1714,7 @@ export function createContent(db: Database): Content {
       const values: unknown[] = [];
       let slugRedirect: { from: string; to: string } | null = null;
 
-      if (input.name !== undefined) {
-        sets.push("name = ?");
-        values.push(input.name);
-      }
+      if (input.name !== undefined) setField(sets, values, "name", input.name);
       if (input.slug !== undefined) {
         const base = slugify(input.slug);
         const taken = (await categorySlugs()).filter((slug) => slug !== current.slug);
@@ -1775,14 +1725,9 @@ export function createContent(db: Database): Content {
         sets.push("slug = ?");
         values.push(next);
       }
-      if (input.description !== undefined) {
-        sets.push("description = ?");
-        values.push(input.description?.trim() || null);
-      }
-      if (input.position !== undefined) {
-        sets.push("position = ?");
-        values.push(input.position);
-      }
+      if (input.description !== undefined)
+        setField(sets, values, "description", input.description?.trim() || null);
+      if (input.position !== undefined) setField(sets, values, "position", input.position);
 
       if (sets.length > 0) {
         values.push(id);
@@ -1969,10 +1914,7 @@ export function createContent(db: Database): Content {
       const values: unknown[] = [];
       let slugRedirect: { from: string; to: string } | null = null;
 
-      if (input.name !== undefined) {
-        sets.push("name = ?");
-        values.push(input.name);
-      }
+      if (input.name !== undefined) setField(sets, values, "name", input.name);
       if (input.slug !== undefined) {
         const base = slugify(input.slug);
         const taken = (await seriesSlugs()).filter((slug) => slug !== current.slug);
@@ -1983,10 +1925,8 @@ export function createContent(db: Database): Content {
         sets.push("slug = ?");
         values.push(next);
       }
-      if (input.description !== undefined) {
-        sets.push("description = ?");
-        values.push(input.description?.trim() || "");
-      }
+      if (input.description !== undefined)
+        setField(sets, values, "description", input.description?.trim() || "");
 
       if (sets.length > 0) {
         sets.push("updated_at = ?");
@@ -2049,14 +1989,8 @@ export function createContent(db: Database): Content {
     async updateSnippet(id, input) {
       const sets: string[] = [];
       const values: unknown[] = [];
-      if (input.name !== undefined) {
-        sets.push("name = ?");
-        values.push(input.name.trim());
-      }
-      if (input.bodyMdx !== undefined) {
-        sets.push("body_mdx = ?");
-        values.push(input.bodyMdx);
-      }
+      if (input.name !== undefined) setField(sets, values, "name", input.name.trim());
+      if (input.bodyMdx !== undefined) setField(sets, values, "body_mdx", input.bodyMdx);
 
       if (sets.length > 0) {
         sets.push("updated_at = ?");
@@ -2140,24 +2074,15 @@ export function createContent(db: Database): Content {
       const sets: string[] = [];
       const values: unknown[] = [];
 
-      if (input.title !== undefined) {
-        sets.push("title = ?");
-        values.push(input.title);
-      }
+      if (input.title !== undefined) setField(sets, values, "title", input.title);
       if (input.slug !== undefined) {
         const base = slugify(input.slug);
         const taken = (await documentSlugs()).filter((slug) => slug !== input.slug);
         sets.push("slug = ?");
         values.push(uniqueSlug(base, taken));
       }
-      if (input.description !== undefined) {
-        sets.push("description = ?");
-        values.push(input.description);
-      }
-      if (input.bodyJson !== undefined) {
-        sets.push("body_json = ?");
-        values.push(input.bodyJson);
-      }
+      if (input.description !== undefined) setField(sets, values, "description", input.description);
+      if (input.bodyJson !== undefined) setField(sets, values, "body_json", input.bodyJson);
 
       sets.push("updated_at = ?", "rev = rev + 1");
       values.push(now());
