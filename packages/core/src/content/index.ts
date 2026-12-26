@@ -298,11 +298,16 @@ export interface Content {
 }
 
 export function createContent(db: Database): Content {
+  const statement = (sql: string, ...values: unknown[]) =>
+    values.length > 0 ? db.prepare(sql).bind(...values) : db.prepare(sql);
+  const allRows = <T>(sql: string, ...values: unknown[]) => statement(sql, ...values).all<T>();
+  const firstRow = <T>(sql: string, ...values: unknown[]) => statement(sql, ...values).first<T>();
+  const runSql = (sql: string, ...values: unknown[]) => statement(sql, ...values).run();
   async function getArticleById(id: string): Promise<Article | null> {
-    const row = await db
-      .prepare(`SELECT ${ARTICLE_COLUMNS} FROM articles WHERE id = ?`)
-      .bind(id)
-      .first<ArticleRow>();
+    const row = await firstRow<ArticleRow>(
+      `SELECT ${ARTICLE_COLUMNS} FROM articles WHERE id = ?`,
+      id,
+    );
     return row ? toArticle(row) : null;
   }
 
@@ -313,7 +318,7 @@ export function createContent(db: Database): Content {
   }
 
   async function listSlugs(): Promise<string[]> {
-    const { results } = await db.prepare("SELECT slug FROM articles").all<{ slug: string }>();
+    const { results } = await allRows<{ slug: string }>("SELECT slug FROM articles");
     return results.map((row) => row.slug);
   }
 
@@ -323,16 +328,12 @@ export function createContent(db: Database): Content {
    */
   async function createRedirect(fromPath: string, toPath: string): Promise<void> {
     if (fromPath === toPath) return;
-    await db
-      .prepare(
-        "INSERT INTO redirects (from_path, to_path) VALUES (?, ?) ON CONFLICT(from_path) DO UPDATE SET to_path = excluded.to_path",
-      )
-      .bind(fromPath, toPath)
-      .run();
-    await db
-      .prepare("UPDATE redirects SET to_path = ? WHERE to_path = ?")
-      .bind(toPath, fromPath)
-      .run();
+    await runSql(
+      "INSERT INTO redirects (from_path, to_path) VALUES (?, ?) ON CONFLICT(from_path) DO UPDATE SET to_path = excluded.to_path",
+      fromPath,
+      toPath,
+    );
+    await runSql("UPDATE redirects SET to_path = ? WHERE to_path = ?", toPath, fromPath);
   }
 
   /** Page paths are canonical with a trailing slash; manual entries may omit it. */
@@ -411,9 +412,11 @@ export function createContent(db: Database): Content {
       if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
     };
 
-    const { results: articles } = await db
-      .prepare("SELECT og_image_key, body_mdx, body_html FROM articles")
-      .all<{ og_image_key: string | null; body_mdx: string; body_html: string }>();
+    const { results: articles } = await allRows<{
+      og_image_key: string | null;
+      body_mdx: string;
+      body_html: string;
+    }>("SELECT og_image_key, body_mdx, body_html FROM articles");
     for (const row of articles) {
       const keys = new Set<string>();
       if (row.og_image_key) keys.add(row.og_image_key);
@@ -422,17 +425,17 @@ export function createContent(db: Database): Content {
       for (const key of keys) add(key);
     }
 
-    const { results: documents } = await db
-      .prepare("SELECT body_json FROM documents")
-      .all<{ body_json: string }>();
+    const { results: documents } = await allRows<{ body_json: string }>(
+      "SELECT body_json FROM documents",
+    );
     for (const row of documents) {
       const keys = new Set(mediaKeysInMarkdown(row.body_json));
       for (const key of keys) add(key);
     }
 
-    const { results: snippets } = await db
-      .prepare("SELECT body_mdx FROM snippets")
-      .all<{ body_mdx: string }>();
+    const { results: snippets } = await allRows<{ body_mdx: string }>(
+      "SELECT body_mdx FROM snippets",
+    );
     for (const row of snippets) {
       const keys = new Set(mediaKeysInMarkdown(row.body_mdx));
       for (const key of keys) add(key);
@@ -440,9 +443,9 @@ export function createContent(db: Database): Content {
 
     // The site logo and default cover are media keys too: an image used there
     // is not an orphan, and `media:gc` must keep it.
-    const siteRow = await db
-      .prepare("SELECT value FROM settings WHERE key = 'site'")
-      .first<{ value: string }>();
+    const siteRow = await firstRow<{ value: string }>(
+      "SELECT value FROM settings WHERE key = 'site'",
+    );
     if (siteRow) {
       const site = parseSiteConfig(siteRow.value);
       add(mediaKeyFromImageUrl(site.logo));
@@ -458,25 +461,23 @@ export function createContent(db: Database): Content {
    * instead of evicting real history.
    */
   async function snapshotRevision(article: Article): Promise<void> {
-    const latest = await db
-      .prepare(
-        `SELECT id, rev, title, description, body_mdx, body_html, og_image_key, category_id
+    const latest = await firstRow<{
+      id: string;
+      rev: number;
+      title: string;
+      description: string;
+      body_mdx: string;
+      body_html: string;
+      og_image_key: string | null;
+      category_id: string | null;
+    }>(
+      `SELECT id, rev, title, description, body_mdx, body_html, og_image_key, category_id
          FROM article_revisions
          WHERE article_id = ?
          ORDER BY created_at DESC, rev DESC
          LIMIT 1`,
-      )
-      .bind(article.id)
-      .first<{
-        id: string;
-        rev: number;
-        title: string;
-        description: string;
-        body_mdx: string;
-        body_html: string;
-        og_image_key: string | null;
-        category_id: string | null;
-      }>();
+      article.id,
+    );
 
     const unchanged =
       latest &&
@@ -489,34 +490,26 @@ export function createContent(db: Database): Content {
 
     if (unchanged) {
       if (latest.rev !== article.rev) {
-        await db
-          .prepare("UPDATE article_revisions SET rev = ? WHERE id = ?")
-          .bind(article.rev, latest.id)
-          .run();
+        await runSql("UPDATE article_revisions SET rev = ? WHERE id = ?", article.rev, latest.id);
       }
       return;
     }
 
-    await db
-      .prepare(
-        "INSERT INTO article_revisions (id, article_id, rev, title, description, body_mdx, body_html, og_image_key, category_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-      )
-      .bind(
-        crypto.randomUUID(),
-        article.id,
-        article.rev,
-        article.title,
-        article.description,
-        article.bodyMdx,
-        article.bodyHtml,
-        article.ogImageKey,
-        article.categoryId,
-      )
-      .run();
+    await runSql(
+      "INSERT INTO article_revisions (id, article_id, rev, title, description, body_mdx, body_html, og_image_key, category_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      crypto.randomUUID(),
+      article.id,
+      article.rev,
+      article.title,
+      article.description,
+      article.bodyMdx,
+      article.bodyHtml,
+      article.ogImageKey,
+      article.categoryId,
+    );
 
-    await db
-      .prepare(
-        `DELETE FROM article_revisions
+    await runSql(
+      `DELETE FROM article_revisions
          WHERE article_id = ?
            AND id NOT IN (
              SELECT id FROM article_revisions
@@ -524,9 +517,9 @@ export function createContent(db: Database): Content {
              ORDER BY created_at DESC, rev DESC
              LIMIT 25
            )`,
-      )
-      .bind(article.id, article.id)
-      .run();
+      article.id,
+      article.id,
+    );
   }
 
   function toCategory(row: CategoryRow): Category {
@@ -541,27 +534,23 @@ export function createContent(db: Database): Content {
   }
 
   async function getCategoryById(id: string): Promise<Category | null> {
-    const row = await db
-      .prepare(
-        "SELECT id, slug, name, description, position, created_at FROM categories WHERE id = ?",
-      )
-      .bind(id)
-      .first<CategoryRow>();
+    const row = await firstRow<CategoryRow>(
+      "SELECT id, slug, name, description, position, created_at FROM categories WHERE id = ?",
+      id,
+    );
     return row ? toCategory(row) : null;
   }
 
   async function getCategoryBySlug(slug: string): Promise<Category | null> {
-    const row = await db
-      .prepare(
-        "SELECT id, slug, name, description, position, created_at FROM categories WHERE slug = ?",
-      )
-      .bind(slug)
-      .first<CategoryRow>();
+    const row = await firstRow<CategoryRow>(
+      "SELECT id, slug, name, description, position, created_at FROM categories WHERE slug = ?",
+      slug,
+    );
     return row ? toCategory(row) : null;
   }
 
   async function categorySlugs(): Promise<string[]> {
-    const { results } = await db.prepare("SELECT slug FROM categories").all<{ slug: string }>();
+    const { results } = await allRows<{ slug: string }>("SELECT slug FROM categories");
     return results.map((row) => row.slug);
   }
 
@@ -587,69 +576,61 @@ export function createContent(db: Database): Content {
   }
 
   async function getSnippetById(id: string): Promise<Snippet | null> {
-    const row = await db
-      .prepare("SELECT id, name, body_mdx, created_at, updated_at FROM snippets WHERE id = ?")
-      .bind(id)
-      .first<SnippetRow>();
+    const row = await firstRow<SnippetRow>(
+      "SELECT id, name, body_mdx, created_at, updated_at FROM snippets WHERE id = ?",
+      id,
+    );
     return row ? toSnippet(row) : null;
   }
 
   async function getSeriesById(id: string): Promise<Series | null> {
-    const row = await db
-      .prepare(
-        "SELECT id, slug, name, description, created_at, updated_at FROM series WHERE id = ?",
-      )
-      .bind(id)
-      .first<SeriesRow>();
+    const row = await firstRow<SeriesRow>(
+      "SELECT id, slug, name, description, created_at, updated_at FROM series WHERE id = ?",
+      id,
+    );
     return row ? toSeries(row) : null;
   }
 
   async function getSeriesBySlug(slug: string): Promise<Series | null> {
-    const row = await db
-      .prepare(
-        "SELECT id, slug, name, description, created_at, updated_at FROM series WHERE slug = ?",
-      )
-      .bind(slug)
-      .first<SeriesRow>();
+    const row = await firstRow<SeriesRow>(
+      "SELECT id, slug, name, description, created_at, updated_at FROM series WHERE slug = ?",
+      slug,
+    );
     return row ? toSeries(row) : null;
   }
 
   async function seriesSlugs(): Promise<string[]> {
-    const { results } = await db.prepare("SELECT slug FROM series").all<{ slug: string }>();
+    const { results } = await allRows<{ slug: string }>("SELECT slug FROM series");
     return results.map((row) => row.slug);
   }
 
   /** Next free position in a series; null series orders sort last anyway. */
   async function nextSeriesOrder(seriesId: string): Promise<number> {
-    const row = await db
-      .prepare(
-        "SELECT COALESCE(MAX(series_order), 0) + 1 AS next FROM articles WHERE series_id = ?",
-      )
-      .bind(seriesId)
-      .first<{ next: number }>();
+    const row = await firstRow<{ next: number }>(
+      "SELECT COALESCE(MAX(series_order), 0) + 1 AS next FROM articles WHERE series_id = ?",
+      seriesId,
+    );
     return row?.next ?? 1;
   }
 
   /** Articles of a series in reading order; null orders sort last. */
   async function seriesArticles(seriesId: string): Promise<SeriesArticle[]> {
-    const { results } = await db
-      .prepare(
-        `SELECT id, slug, title, status, series_order, published_at, updated_at
+    const { results } = await allRows<{
+      id: string;
+      slug: string;
+      title: string;
+      status: string;
+      series_order: number | null;
+      published_at: string | null;
+      updated_at: string;
+    }>(
+      `SELECT id, slug, title, status, series_order, published_at, updated_at
          FROM articles
          WHERE series_id = ?
          ORDER BY CASE WHEN series_order IS NULL THEN 1 ELSE 0 END,
                   series_order ASC, published_at ASC, title ASC`,
-      )
-      .bind(seriesId)
-      .all<{
-        id: string;
-        slug: string;
-        title: string;
-        status: string;
-        series_order: number | null;
-        published_at: string | null;
-        updated_at: string;
-      }>();
+      seriesId,
+    );
 
     return results.map(
       (row): SeriesArticle => ({
@@ -676,10 +657,10 @@ export function createContent(db: Database): Content {
   }
 
   async function getMediaByKey(r2Key: string): Promise<Media | null> {
-    const row = await db
-      .prepare("SELECT id, r2_key, width, height, alt, created_at FROM media WHERE r2_key = ?")
-      .bind(r2Key)
-      .first<MediaRow>();
+    const row = await firstRow<MediaRow>(
+      "SELECT id, r2_key, width, height, alt, created_at FROM media WHERE r2_key = ?",
+      r2Key,
+    );
     return row ? toMedia(row) : null;
   }
 
@@ -699,10 +680,10 @@ export function createContent(db: Database): Content {
   }
 
   async function getDocumentById(id: string): Promise<Document | null> {
-    const row = await db
-      .prepare(`SELECT ${DOCUMENT_COLUMNS} FROM documents WHERE id = ?`)
-      .bind(id)
-      .first<DocumentRow>();
+    const row = await firstRow<DocumentRow>(
+      `SELECT ${DOCUMENT_COLUMNS} FROM documents WHERE id = ?`,
+      id,
+    );
     return row ? toDocument(row) : null;
   }
 
@@ -735,15 +716,15 @@ export function createContent(db: Database): Content {
   }
 
   async function getWebhookById(id: string): Promise<Webhook | null> {
-    const row = await db
-      .prepare(`SELECT ${WEBHOOK_COLUMNS} FROM webhooks WHERE id = ?`)
-      .bind(id)
-      .first<WebhookRow>();
+    const row = await firstRow<WebhookRow>(
+      `SELECT ${WEBHOOK_COLUMNS} FROM webhooks WHERE id = ?`,
+      id,
+    );
     return row ? toWebhook(row) : null;
   }
 
   async function documentSlugs(): Promise<string[]> {
-    const { results } = await db.prepare("SELECT slug FROM documents").all<{ slug: string }>();
+    const { results } = await allRows<{ slug: string }>("SELECT slug FROM documents");
     return results.map((row) => row.slug);
   }
 
@@ -763,26 +744,22 @@ export function createContent(db: Database): Content {
   const content: Content = {
     // ── Public read path ──────────────────────────────────────────────────
     async listPublished() {
-      const { results } = await db
-        .prepare(
-          `SELECT a.slug, a.title, a.description, a.noindex, a.published_at, a.updated_at, a.category_id,
+      const { results } = await allRows<{
+        slug: string;
+        title: string;
+        description: string;
+        noindex: number;
+        published_at: string | null;
+        updated_at: string;
+        category_id: string | null;
+        category_slug: string | null;
+        category_name: string | null;
+      }>(`SELECT a.slug, a.title, a.description, a.noindex, a.published_at, a.updated_at, a.category_id,
                   c.slug AS category_slug, c.name AS category_name
            FROM articles a
            LEFT JOIN categories c ON c.id = a.category_id
            WHERE a.status = 'published'
-           ORDER BY a.published_at DESC`,
-        )
-        .all<{
-          slug: string;
-          title: string;
-          description: string;
-          noindex: number;
-          published_at: string | null;
-          updated_at: string;
-          category_id: string | null;
-          category_slug: string | null;
-          category_name: string | null;
-        }>();
+           ORDER BY a.published_at DESC`);
 
       return results.map(
         (row): ArticleSummary => ({
@@ -801,36 +778,32 @@ export function createContent(db: Database): Content {
     },
 
     async listPublishedArticles() {
-      const { results } = await db
-        .prepare(
-          `SELECT ${ARTICLE_COLUMNS} FROM articles WHERE status = 'published' ORDER BY published_at DESC`,
-        )
-        .all<ArticleRow>();
+      const { results } = await allRows<ArticleRow>(
+        `SELECT ${ARTICLE_COLUMNS} FROM articles WHERE status = 'published' ORDER BY published_at DESC`,
+      );
       return results.map(toArticle);
     },
 
     async listPublishedByCategory(categoryId) {
-      const { results } = await db
-        .prepare(
-          `SELECT a.slug, a.title, a.description, a.noindex, a.published_at, a.updated_at, a.category_id,
+      const { results } = await allRows<{
+        slug: string;
+        title: string;
+        description: string;
+        noindex: number;
+        published_at: string | null;
+        updated_at: string;
+        category_id: string;
+        category_slug: string;
+        category_name: string;
+      }>(
+        `SELECT a.slug, a.title, a.description, a.noindex, a.published_at, a.updated_at, a.category_id,
                   c.slug AS category_slug, c.name AS category_name
            FROM articles a
            JOIN categories c ON c.id = a.category_id
            WHERE a.status = 'published' AND a.category_id = ?
            ORDER BY a.published_at DESC`,
-        )
-        .bind(categoryId)
-        .all<{
-          slug: string;
-          title: string;
-          description: string;
-          noindex: number;
-          published_at: string | null;
-          updated_at: string;
-          category_id: string;
-          category_slug: string;
-          category_name: string;
-        }>();
+        categoryId,
+      );
 
       return results.map(
         (row): ArticleSummary => ({
@@ -846,81 +819,87 @@ export function createContent(db: Database): Content {
     },
 
     async getPublishedBySlug(slug) {
-      const row = await db
-        .prepare(`SELECT ${ARTICLE_COLUMNS} FROM articles WHERE slug = ? AND status = 'published'`)
-        .bind(slug)
-        .first<ArticleRow>();
+      const row = await firstRow<ArticleRow>(
+        `SELECT ${ARTICLE_COLUMNS} FROM articles WHERE slug = ? AND status = 'published'`,
+        slug,
+      );
       return row ? toArticle(row) : null;
     },
 
     async getRedirect(fromPath) {
-      const row = await db
-        .prepare("SELECT from_path, to_path, hits, last_hit_at FROM redirects WHERE from_path = ?")
-        .bind(fromPath)
-        .first<{ from_path: string; to_path: string; hits: number; last_hit_at: string | null }>();
+      const row = await firstRow<{
+        from_path: string;
+        to_path: string;
+        hits: number;
+        last_hit_at: string | null;
+      }>(
+        "SELECT from_path, to_path, hits, last_hit_at FROM redirects WHERE from_path = ?",
+        fromPath,
+      );
       return row ? toRedirect(row) : null;
     },
 
     async listRedirects() {
-      const { results } = await db
-        .prepare(
-          "SELECT from_path, to_path, hits, last_hit_at FROM redirects ORDER BY from_path ASC",
-        )
-        .all<{ from_path: string; to_path: string; hits: number; last_hit_at: string | null }>();
+      const { results } = await allRows<{
+        from_path: string;
+        to_path: string;
+        hits: number;
+        last_hit_at: string | null;
+      }>("SELECT from_path, to_path, hits, last_hit_at FROM redirects ORDER BY from_path ASC");
       return results.map(toRedirect);
     },
 
     async recordRedirectHit(fromPath) {
-      await db
-        .prepare("UPDATE redirects SET hits = hits + 1, last_hit_at = ? WHERE from_path = ?")
-        .bind(now(), fromPath)
-        .run();
+      await runSql(
+        "UPDATE redirects SET hits = hits + 1, last_hit_at = ? WHERE from_path = ?",
+        now(),
+        fromPath,
+      );
     },
 
     async saveRedirect(fromPath, toPath) {
       const from = normalizeRedirectPath(fromPath);
       const to = normalizeRedirectPath(toPath);
       await createRedirect(from, to);
-      const redirect = await db
-        .prepare("SELECT from_path, to_path, hits, last_hit_at FROM redirects WHERE from_path = ?")
-        .bind(from)
-        .first<{ from_path: string; to_path: string; hits: number; last_hit_at: string | null }>();
+      const redirect = await firstRow<{
+        from_path: string;
+        to_path: string;
+        hits: number;
+        last_hit_at: string | null;
+      }>("SELECT from_path, to_path, hits, last_hit_at FROM redirects WHERE from_path = ?", from);
       if (!redirect) throw new Error(`Redirect not found after save: ${from}`);
       return toRedirect(redirect);
     },
 
     async deleteRedirect(fromPath) {
-      await db.prepare("DELETE FROM redirects WHERE from_path = ?").bind(fromPath).run();
+      await runSql("DELETE FROM redirects WHERE from_path = ?", fromPath);
     },
 
     // ── Admin read path ───────────────────────────────────────────────────
     async listAll() {
-      const { results } = await db
-        .prepare(
-          `SELECT id, slug, title, description, status, category_id, published_at, updated_at,
+      const { results } =
+        await allRows<AdminSummaryRow>(`SELECT id, slug, title, description, status, category_id, published_at, updated_at,
                   og_image_key, body_mdx
            FROM articles
-           ORDER BY updated_at DESC`,
-        )
-        .all<AdminSummaryRow>();
+           ORDER BY updated_at DESC`);
 
       return results.map(toAdminSummary);
     },
 
     async listArticles() {
-      const { results } = await db
-        .prepare(`SELECT ${ARTICLE_COLUMNS} FROM articles ORDER BY updated_at DESC`)
-        .all<ArticleRow>();
+      const { results } = await allRows<ArticleRow>(
+        `SELECT ${ARTICLE_COLUMNS} FROM articles ORDER BY updated_at DESC`,
+      );
       return results.map(toArticle);
     },
 
     getArticleById,
 
     async getArticleBySlug(slug) {
-      const row = await db
-        .prepare(`SELECT ${ARTICLE_COLUMNS} FROM articles WHERE slug = ?`)
-        .bind(slug)
-        .first<ArticleRow>();
+      const row = await firstRow<ArticleRow>(
+        `SELECT ${ARTICLE_COLUMNS} FROM articles WHERE slug = ?`,
+        slug,
+      );
       return row ? toArticle(row) : null;
     },
 
@@ -937,26 +916,29 @@ export function createContent(db: Database): Content {
       if (article.previewToken) return article.previewToken;
 
       const token = randomToken();
-      await db.prepare("UPDATE articles SET preview_token = ? WHERE id = ?").bind(token, id).run();
+      await runSql("UPDATE articles SET preview_token = ? WHERE id = ?", token, id);
       return token;
     },
 
     async revokePreviewToken(id) {
-      await db.prepare("UPDATE articles SET preview_token = NULL WHERE id = ?").bind(id).run();
+      await runSql("UPDATE articles SET preview_token = NULL WHERE id = ?", id);
     },
 
     // ── Article history ────────────────────────────────────────────────────
     async listRevisions(articleId) {
-      const { results } = await db
-        .prepare(
-          `SELECT id, rev, title, created_at
+      const { results } = await allRows<{
+        id: string;
+        rev: number;
+        title: string;
+        created_at: string;
+      }>(
+        `SELECT id, rev, title, created_at
            FROM article_revisions
            WHERE article_id = ?
            ORDER BY rev DESC
            LIMIT 25`,
-        )
-        .bind(articleId)
-        .all<{ id: string; rev: number; title: string; created_at: string }>();
+        articleId,
+      );
 
       return results.map(
         (row): ArticleRevisionSummary => ({
@@ -969,24 +951,23 @@ export function createContent(db: Database): Content {
     },
 
     async getRevision(articleId, revisionId) {
-      const row = await db
-        .prepare(
-          `SELECT id, rev, title, description, body_mdx, body_html, og_image_key, category_id, created_at
+      const row = await firstRow<{
+        id: string;
+        rev: number;
+        title: string;
+        description: string;
+        body_mdx: string;
+        body_html: string;
+        og_image_key: string | null;
+        category_id: string | null;
+        created_at: string;
+      }>(
+        `SELECT id, rev, title, description, body_mdx, body_html, og_image_key, category_id, created_at
            FROM article_revisions
            WHERE article_id = ? AND id = ?`,
-        )
-        .bind(articleId, revisionId)
-        .first<{
-          id: string;
-          rev: number;
-          title: string;
-          description: string;
-          body_mdx: string;
-          body_html: string;
-          og_image_key: string | null;
-          category_id: string | null;
-          created_at: string;
-        }>();
+        articleId,
+        revisionId,
+      );
 
       if (!row) return null;
       return {
@@ -1035,29 +1016,25 @@ export function createContent(db: Database): Content {
       const seriesOrder =
         seriesId === null ? null : (input.seriesOrder ?? (await nextSeriesOrder(seriesId)));
 
-      await db
-        .prepare(
-          "INSERT INTO articles (id, slug, title, description, body_mdx, body_html, status, og_image_key, category_id, series_id, series_order, published_at, meta_title, meta_description, canonical_url, noindex) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        )
-        .bind(
-          id,
-          slug,
-          input.title,
-          input.description ?? "",
-          input.bodyMdx ?? "",
-          input.bodyHtml ?? "",
-          status,
-          input.ogImageKey ?? null,
-          input.categoryId ?? null,
-          seriesId,
-          seriesOrder,
-          publishedAt,
-          input.metaTitle?.trim() || null,
-          input.metaDescription?.trim() || null,
-          input.canonicalUrl?.trim() || null,
-          input.noindex ? 1 : 0,
-        )
-        .run();
+      await runSql(
+        "INSERT INTO articles (id, slug, title, description, body_mdx, body_html, status, og_image_key, category_id, series_id, series_order, published_at, meta_title, meta_description, canonical_url, noindex) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        id,
+        slug,
+        input.title,
+        input.description ?? "",
+        input.bodyMdx ?? "",
+        input.bodyHtml ?? "",
+        status,
+        input.ogImageKey ?? null,
+        input.categoryId ?? null,
+        seriesId,
+        seriesOrder,
+        publishedAt,
+        input.metaTitle?.trim() || null,
+        input.metaDescription?.trim() || null,
+        input.canonicalUrl?.trim() || null,
+        input.noindex ? 1 : 0,
+      );
 
       const article = await getArticleOrThrow(id);
       await snapshotRevision(article);
@@ -1147,10 +1124,10 @@ export function createContent(db: Database): Content {
 
       if (expectedRev !== undefined) {
         values.push(id, expectedRev);
-        const result = (await db
-          .prepare(`UPDATE articles SET ${sets.join(", ")} WHERE id = ? AND rev = ?`)
-          .bind(...values)
-          .run()) as { meta?: { changes?: number } };
+        const result = (await runSql(
+          `UPDATE articles SET ${sets.join(", ")} WHERE id = ? AND rev = ?`,
+          ...values,
+        )) as { meta?: { changes?: number } };
 
         if (result.meta?.changes === 0) {
           const current = await getArticleById(id);
@@ -1159,10 +1136,7 @@ export function createContent(db: Database): Content {
         }
       } else {
         values.push(id);
-        await db
-          .prepare(`UPDATE articles SET ${sets.join(", ")} WHERE id = ?`)
-          .bind(...values)
-          .run();
+        await runSql(`UPDATE articles SET ${sets.join(", ")} WHERE id = ?`, ...values);
       }
 
       const article = await getArticleOrThrow(id);
@@ -1174,38 +1148,36 @@ export function createContent(db: Database): Content {
       const timestamp = now();
 
       if (status === "published") {
-        await db
-          .prepare(
-            "UPDATE articles SET status = 'published', published_at = COALESCE(published_at, ?), updated_at = ? WHERE id = ?",
-          )
-          .bind(timestamp, timestamp, id)
-          .run();
+        await runSql(
+          "UPDATE articles SET status = 'published', published_at = COALESCE(published_at, ?), updated_at = ? WHERE id = ?",
+          timestamp,
+          timestamp,
+          id,
+        );
       } else {
-        await db
-          .prepare("UPDATE articles SET status = 'draft', updated_at = ? WHERE id = ?")
-          .bind(timestamp, id)
-          .run();
+        await runSql(
+          "UPDATE articles SET status = 'draft', updated_at = ? WHERE id = ?",
+          timestamp,
+          id,
+        );
       }
 
       return getArticleOrThrow(id);
     },
 
     async deleteArticle(id) {
-      await db.prepare("DELETE FROM article_revisions WHERE article_id = ?").bind(id).run();
-      await db.prepare("DELETE FROM articles WHERE id = ?").bind(id).run();
+      await runSql("DELETE FROM article_revisions WHERE article_id = ?", id);
+      await runSql("DELETE FROM articles WHERE id = ?", id);
     },
 
     async deleteArticles(ids) {
       if (ids.length === 0) return 0;
       const placeholders = ids.map(() => "?").join(", ");
-      await db
-        .prepare(`DELETE FROM article_revisions WHERE article_id IN (${placeholders})`)
-        .bind(...ids)
-        .run();
-      const result = (await db
-        .prepare(`DELETE FROM articles WHERE id IN (${placeholders})`)
-        .bind(...ids)
-        .run()) as { meta?: { changes?: number } };
+      await runSql(`DELETE FROM article_revisions WHERE article_id IN (${placeholders})`, ...ids);
+      const result = (await runSql(
+        `DELETE FROM articles WHERE id IN (${placeholders})`,
+        ...ids,
+      )) as { meta?: { changes?: number } };
       return result.meta?.changes ?? 0;
     },
 
@@ -1214,31 +1186,27 @@ export function createContent(db: Database): Content {
       const newId = crypto.randomUUID();
       const slug = uniqueSlug(`${source.slug}-copy`, await listSlugs());
 
-      await db
-        .prepare(
-          `INSERT INTO articles
+      await runSql(
+        `INSERT INTO articles
              (id, slug, title, description, body_mdx, body_html, status, lang,
               og_image_key, author, category_id, series_id, series_order, published_at,
               meta_title, meta_description, noindex)
            VALUES (?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?)`,
-        )
-        .bind(
-          newId,
-          slug,
-          `${source.title} (copy)`,
-          source.description,
-          source.bodyMdx,
-          source.bodyHtml,
-          source.lang,
-          source.ogImageKey,
-          source.author,
-          source.categoryId,
-          source.seriesId,
-          source.metaTitle,
-          source.metaDescription,
-          source.noindex ? 1 : 0,
-        )
-        .run();
+        newId,
+        slug,
+        `${source.title} (copy)`,
+        source.description,
+        source.bodyMdx,
+        source.bodyHtml,
+        source.lang,
+        source.ogImageKey,
+        source.author,
+        source.categoryId,
+        source.seriesId,
+        source.metaTitle,
+        source.metaDescription,
+        source.noindex ? 1 : 0,
+      );
 
       const created = await getArticleOrThrow(newId);
       await snapshotRevision(created);
@@ -1248,10 +1216,14 @@ export function createContent(db: Database): Content {
     // ── Media ─────────────────────────────────────────────────────────────
     async createMedia(input) {
       const id = crypto.randomUUID();
-      await db
-        .prepare("INSERT INTO media (id, r2_key, width, height, alt) VALUES (?, ?, ?, ?, ?)")
-        .bind(id, input.r2Key, input.width ?? null, input.height ?? null, input.alt ?? null)
-        .run();
+      await runSql(
+        "INSERT INTO media (id, r2_key, width, height, alt) VALUES (?, ?, ?, ?, ?)",
+        id,
+        input.r2Key,
+        input.width ?? null,
+        input.height ?? null,
+        input.alt ?? null,
+      );
 
       const media = await getMediaByKey(input.r2Key);
       if (!media) throw new Error(`Media not found after insert: ${input.r2Key}`);
@@ -1259,41 +1231,40 @@ export function createContent(db: Database): Content {
     },
 
     async updateMediaAlt(r2Key, alt) {
-      await db.prepare("UPDATE media SET alt = ? WHERE r2_key = ?").bind(alt, r2Key).run();
+      await runSql("UPDATE media SET alt = ? WHERE r2_key = ?", alt, r2Key);
       return getMediaByKey(r2Key);
     },
 
     async isMediaReferenced(r2Key) {
       const pattern = `%${r2Key}%`;
-      const row = await db
-        .prepare(
-          `SELECT 1 AS used FROM articles
+      const row = await firstRow<{ used: number }>(
+        `SELECT 1 AS used FROM articles
            WHERE og_image_key = ? OR body_mdx LIKE ? OR body_html LIKE ?
            UNION ALL
            SELECT 1 AS used FROM documents WHERE body_json LIKE ?
            LIMIT 1`,
-        )
-        .bind(r2Key, pattern, pattern, pattern)
-        .first<{ used: number }>();
+        r2Key,
+        pattern,
+        pattern,
+        pattern,
+      );
       return Boolean(row);
     },
 
     async deleteMedia(r2Key) {
-      await db.prepare("DELETE FROM media WHERE r2_key = ?").bind(r2Key).run();
+      await runSql("DELETE FROM media WHERE r2_key = ?", r2Key);
     },
 
     async listMedia() {
-      const { results } = await db
-        .prepare(
-          "SELECT id, r2_key, width, height, alt, created_at FROM media ORDER BY created_at ASC",
-        )
-        .all<MediaRow>();
+      const { results } = await allRows<MediaRow>(
+        "SELECT id, r2_key, width, height, alt, created_at FROM media ORDER BY created_at ASC",
+      );
       return results.map(toMedia);
     },
 
     async getMediaUsage() {
       const counts = await mediaReferenceCounts();
-      const { results } = await db.prepare("SELECT r2_key FROM media").all<{ r2_key: string }>();
+      const { results } = await allRows<{ r2_key: string }>("SELECT r2_key FROM media");
       const usage: Record<string, number> = {};
       for (const row of results) usage[row.r2_key] = counts.get(row.r2_key) ?? 0;
       return usage;
@@ -1301,21 +1272,17 @@ export function createContent(db: Database): Content {
 
     async listMediaReferences(r2Key) {
       const articles: MediaReferenceArticle[] = [];
-      const { results: articleRows } = await db
-        .prepare(
-          `SELECT id, slug, title, status, og_image_key, body_mdx, body_html
+      const { results: articleRows } = await allRows<{
+        id: string;
+        slug: string;
+        title: string;
+        status: string;
+        og_image_key: string | null;
+        body_mdx: string;
+        body_html: string;
+      }>(`SELECT id, slug, title, status, og_image_key, body_mdx, body_html
            FROM articles
-           ORDER BY updated_at DESC`,
-        )
-        .all<{
-          id: string;
-          slug: string;
-          title: string;
-          status: string;
-          og_image_key: string | null;
-          body_mdx: string;
-          body_html: string;
-        }>();
+           ORDER BY updated_at DESC`);
       for (const row of articleRows) {
         const asCover = row.og_image_key === r2Key;
         const inBody = hasMediaKey(row.body_mdx, r2Key) || hasMediaKey(row.body_html, r2Key);
@@ -1331,17 +1298,13 @@ export function createContent(db: Database): Content {
       }
 
       const documents: MediaReferenceDocument[] = [];
-      const { results: documentRows } = await db
-        .prepare(
-          "SELECT id, slug, title, status, body_json FROM documents ORDER BY updated_at DESC",
-        )
-        .all<{
-          id: string;
-          slug: string;
-          title: string;
-          status: string;
-          body_json: string;
-        }>();
+      const { results: documentRows } = await allRows<{
+        id: string;
+        slug: string;
+        title: string;
+        status: string;
+        body_json: string;
+      }>("SELECT id, slug, title, status, body_json FROM documents ORDER BY updated_at DESC");
       for (const row of documentRows) {
         if (!hasMediaKey(row.body_json, r2Key)) continue;
         documents.push({
@@ -1354,29 +1317,27 @@ export function createContent(db: Database): Content {
       }
 
       const snippets: MediaReferenceSnippet[] = [];
-      const { results: snippetRows } = await db
-        .prepare("SELECT id, name, body_mdx FROM snippets ORDER BY name COLLATE NOCASE ASC")
-        .all<{ id: string; name: string; body_mdx: string }>();
+      const { results: snippetRows } = await allRows<{
+        id: string;
+        name: string;
+        body_mdx: string;
+      }>("SELECT id, name, body_mdx FROM snippets ORDER BY name COLLATE NOCASE ASC");
       for (const row of snippetRows) {
         if (!hasMediaKey(row.body_mdx, r2Key)) continue;
         snippets.push({ id: row.id, name: row.name, inBody: true });
       }
 
       const revisions: MediaReferenceRevision[] = [];
-      const { results: revisionRows } = await db
-        .prepare(
-          `SELECT r.id, r.article_id, a.title AS article_title, r.og_image_key, r.body_mdx, r.body_html
+      const { results: revisionRows } = await allRows<{
+        id: string;
+        article_id: string;
+        article_title: string;
+        og_image_key: string | null;
+        body_mdx: string;
+        body_html: string;
+      }>(`SELECT r.id, r.article_id, a.title AS article_title, r.og_image_key, r.body_mdx, r.body_html
            FROM article_revisions r
-           JOIN articles a ON a.id = r.article_id`,
-        )
-        .all<{
-          id: string;
-          article_id: string;
-          article_title: string;
-          og_image_key: string | null;
-          body_mdx: string;
-          body_html: string;
-        }>();
+           JOIN articles a ON a.id = r.article_id`);
       for (const row of revisionRows) {
         const asCover = row.og_image_key === r2Key;
         const inBody = hasMediaKey(row.body_mdx, r2Key) || hasMediaKey(row.body_html, r2Key);
@@ -1404,20 +1365,16 @@ export function createContent(db: Database): Content {
     },
 
     async listRevisionMedia(r2Key) {
-      const { results } = await db
-        .prepare(
-          `SELECT r.id, r.article_id, a.title AS article_title, r.body_mdx, r.body_html, r.og_image_key
+      const { results } = await allRows<{
+        id: string;
+        article_id: string;
+        article_title: string;
+        body_mdx: string;
+        body_html: string;
+        og_image_key: string | null;
+      }>(`SELECT r.id, r.article_id, a.title AS article_title, r.body_mdx, r.body_html, r.og_image_key
            FROM article_revisions r
-           JOIN articles a ON a.id = r.article_id`,
-        )
-        .all<{
-          id: string;
-          article_id: string;
-          article_title: string;
-          body_mdx: string;
-          body_html: string;
-          og_image_key: string | null;
-        }>();
+           JOIN articles a ON a.id = r.article_id`);
 
       return results
         .filter(
@@ -1456,14 +1413,11 @@ export function createContent(db: Database): Content {
       if (sets.length === 0) return;
 
       values.push(id);
-      await db
-        .prepare(`UPDATE article_revisions SET ${sets.join(", ")} WHERE id = ?`)
-        .bind(...values)
-        .run();
+      await runSql(`UPDATE article_revisions SET ${sets.join(", ")} WHERE id = ?`, ...values);
     },
 
     async getStats() {
-      const count = async (sql: string) => (await db.prepare(sql).first<{ n: number }>())?.n ?? 0;
+      const count = async (sql: string) => (await firstRow<{ n: number }>(sql))?.n ?? 0;
 
       const [
         articlesPublished,
@@ -1485,36 +1439,32 @@ export function createContent(db: Database): Content {
         count("SELECT COUNT(*) AS n FROM snippets"),
       ]);
 
-      const { results: months } = await db
-        .prepare(
-          `SELECT substr(published_at, 1, 7) AS month, COUNT(*) AS n
+      const { results: months } = await allRows<{
+        month: string;
+        n: number;
+      }>(`SELECT substr(published_at, 1, 7) AS month, COUNT(*) AS n
            FROM articles
            WHERE status = 'published' AND published_at IS NOT NULL
            GROUP BY month
            ORDER BY month DESC
-           LIMIT 6`,
-        )
-        .all<{ month: string; n: number }>();
+           LIMIT 6`);
 
-      const { results: perCategory } = await db
-        .prepare(
-          `SELECT c.id AS id, c.name AS name, COUNT(a.id) AS n
+      const { results: perCategory } = await allRows<{
+        id: string;
+        name: string;
+        n: number;
+      }>(`SELECT c.id AS id, c.name AS name, COUNT(a.id) AS n
            FROM categories c
            LEFT JOIN articles a ON a.category_id = c.id AND a.status = 'published'
            GROUP BY c.id
-           ORDER BY n DESC, c.position ASC, c.name ASC`,
-        )
-        .all<{ id: string; name: string; n: number }>();
+           ORDER BY n DESC, c.position ASC, c.name ASC`);
 
-      const { results: recent } = await db
-        .prepare(
-          `SELECT id, slug, title, description, status, category_id, published_at, updated_at,
+      const { results: recent } =
+        await allRows<AdminSummaryRow>(`SELECT id, slug, title, description, status, category_id, published_at, updated_at,
                   og_image_key, body_mdx
            FROM articles
            ORDER BY updated_at DESC
-           LIMIT 5`,
-        )
-        .all<AdminSummaryRow>();
+           LIMIT 5`);
 
       return {
         articles: { published: articlesPublished, draft: articlesDraft },
@@ -1533,38 +1483,32 @@ export function createContent(db: Database): Content {
       const threshold = new Date(Date.now() - STALE_DRAFT_DAYS * 86_400_000).toISOString();
 
       const [stale, staleCount, missingDescription, missingCover] = await Promise.all([
-        db
-          .prepare(
-            "SELECT id, title, slug, updated_at FROM articles WHERE status = 'draft' AND updated_at < ? ORDER BY updated_at ASC LIMIT 5",
-          )
-          .bind(threshold)
-          .all<{ id: string; title: string; slug: string; updated_at: string }>(),
-        db
-          .prepare("SELECT COUNT(*) AS n FROM articles WHERE status = 'draft' AND updated_at < ?")
-          .bind(threshold)
-          .first<{ n: number }>(),
-        db
-          .prepare(
-            "SELECT COUNT(*) AS n FROM articles WHERE status = 'published' AND (description IS NULL OR trim(description) = '')",
-          )
-          .first<{ n: number }>(),
-        db
-          .prepare(
-            "SELECT COUNT(*) AS n FROM articles WHERE status = 'published' AND og_image_key IS NULL",
-          )
-          .first<{ n: number }>(),
+        allRows<{ id: string; title: string; slug: string; updated_at: string }>(
+          "SELECT id, title, slug, updated_at FROM articles WHERE status = 'draft' AND updated_at < ? ORDER BY updated_at ASC LIMIT 5",
+          threshold,
+        ),
+        firstRow<{ n: number }>(
+          "SELECT COUNT(*) AS n FROM articles WHERE status = 'draft' AND updated_at < ?",
+          threshold,
+        ),
+        firstRow<{ n: number }>(
+          "SELECT COUNT(*) AS n FROM articles WHERE status = 'published' AND (description IS NULL OR trim(description) = '')",
+        ),
+        firstRow<{ n: number }>(
+          "SELECT COUNT(*) AS n FROM articles WHERE status = 'published' AND og_image_key IS NULL",
+        ),
       ]);
 
-      const { results: altRows } = await db
-        .prepare("SELECT body_mdx FROM articles WHERE status = 'published'")
-        .all<{ body_mdx: string }>();
+      const { results: altRows } = await allRows<{ body_mdx: string }>(
+        "SELECT body_mdx FROM articles WHERE status = 'published'",
+      );
       const missingAlt = altRows.filter((row) => hasImageWithoutAlt(row.body_mdx)).length;
 
       // Media nothing points at any more: one scan of every body, compared
       // with the media table. Cheap for a blog and avoids a query per file.
       const [referenced, mediaRows] = await Promise.all([
         mediaReferenceCounts(),
-        db.prepare("SELECT r2_key FROM media").all<{ r2_key: string }>(),
+        allRows<{ r2_key: string }>("SELECT r2_key FROM media"),
       ]);
 
       return {
@@ -1586,9 +1530,9 @@ export function createContent(db: Database): Content {
 
     // ── Site settings ─────────────────────────────────────────────────────
     async getTheme() {
-      const row = await db
-        .prepare("SELECT value FROM settings WHERE key = 'theme'")
-        .first<{ value: string }>();
+      const row = await firstRow<{ value: string }>(
+        "SELECT value FROM settings WHERE key = 'theme'",
+      );
       if (!row) return normalizeTheme(DEFAULT_THEME);
       try {
         return normalizeTheme(JSON.parse(row.value));
@@ -1599,64 +1543,62 @@ export function createContent(db: Database): Content {
 
     async saveTheme(theme) {
       const normalized = normalizeTheme(theme);
-      await db
-        .prepare(
-          "INSERT INTO settings (key, value, updated_at) VALUES ('theme', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
-        )
-        .bind(JSON.stringify(normalized), now())
-        .run();
+      await runSql(
+        "INSERT INTO settings (key, value, updated_at) VALUES ('theme', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+        JSON.stringify(normalized),
+        now(),
+      );
       return normalized;
     },
 
     async getSite() {
-      const row = await db
-        .prepare("SELECT value FROM settings WHERE key = 'site'")
-        .first<{ value: string }>();
+      const row = await firstRow<{ value: string }>(
+        "SELECT value FROM settings WHERE key = 'site'",
+      );
       return parseSiteConfig(row?.value ?? null);
     },
 
     async saveSite(config) {
       const normalized = normalizeSiteConfig(config);
-      await db
-        .prepare(
-          "INSERT INTO settings (key, value, updated_at) VALUES ('site', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
-        )
-        .bind(JSON.stringify(normalized), now())
-        .run();
+      await runSql(
+        "INSERT INTO settings (key, value, updated_at) VALUES ('site', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+        JSON.stringify(normalized),
+        now(),
+      );
       return normalized;
     },
 
     async resetSite() {
-      await db.prepare("DELETE FROM settings WHERE key = 'site'").run();
+      await runSql("DELETE FROM settings WHERE key = 'site'");
     },
 
     // ── Generic settings ──────────────────────────────────────────────────
     async getSetting(key) {
-      const row = await db
-        .prepare("SELECT value FROM settings WHERE key = ?")
-        .bind(key)
-        .first<{ value: string }>();
+      const row = await firstRow<{ value: string }>(
+        "SELECT value FROM settings WHERE key = ?",
+        key,
+      );
       return row?.value ?? null;
     },
 
     async setSetting(key, value) {
-      await db
-        .prepare(
-          "INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
-        )
-        .bind(key, value, now())
-        .run();
+      await runSql(
+        "INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+        key,
+        value,
+        now(),
+      );
     },
 
     async deleteSetting(key) {
-      await db.prepare("DELETE FROM settings WHERE key = ?").bind(key).run();
+      await runSql("DELETE FROM settings WHERE key = ?", key);
     },
 
     // ── Webhooks ──────────────────────────────────────────────────────────
     async listWebhooks() {
-      const { results } = await db
-        .prepare(`SELECT ${WEBHOOK_COLUMNS} FROM webhooks ORDER BY created_at ASC`)
-        .all<WebhookRow>();
+      const { results } = await allRows<WebhookRow>(
+        `SELECT ${WEBHOOK_COLUMNS} FROM webhooks ORDER BY created_at ASC`,
+      );
       return results.map(toWebhook);
     },
 
@@ -1664,10 +1606,14 @@ export function createContent(db: Database): Content {
 
     async createWebhook(input) {
       const id = crypto.randomUUID();
-      await db
-        .prepare("INSERT INTO webhooks (id, name, url, secret, events) VALUES (?, ?, ?, ?, ?)")
-        .bind(id, input.name, input.url, input.secret, input.events.join(","))
-        .run();
+      await runSql(
+        "INSERT INTO webhooks (id, name, url, secret, events) VALUES (?, ?, ?, ?, ?)",
+        id,
+        input.name,
+        input.url,
+        input.secret,
+        input.events.join(","),
+      );
 
       const hook = await getWebhookById(id);
       if (!hook) throw new Error(`Webhook not found after insert: ${id}`);
@@ -1701,10 +1647,7 @@ export function createContent(db: Database): Content {
 
       if (sets.length > 0) {
         values.push(id);
-        await db
-          .prepare(`UPDATE webhooks SET ${sets.join(", ")} WHERE id = ?`)
-          .bind(...values)
-          .run();
+        await runSql(`UPDATE webhooks SET ${sets.join(", ")} WHERE id = ?`, ...values);
       }
 
       const hook = await getWebhookById(id);
@@ -1713,28 +1656,30 @@ export function createContent(db: Database): Content {
     },
 
     async deleteWebhook(id) {
-      await db.prepare("DELETE FROM webhook_deliveries WHERE webhook_id = ?").bind(id).run();
-      await db.prepare("DELETE FROM webhooks WHERE id = ?").bind(id).run();
+      await runSql("DELETE FROM webhook_deliveries WHERE webhook_id = ?", id);
+      await runSql("DELETE FROM webhooks WHERE id = ?", id);
     },
 
     async recordWebhookDelivery(webhookId, event, status, error) {
       const timestamp = now();
-      await db
-        .prepare(
-          "INSERT INTO webhook_deliveries (id, webhook_id, event, status, error) VALUES (?, ?, ?, ?, ?)",
-        )
-        .bind(crypto.randomUUID(), webhookId, event, status, error)
-        .run();
-      await db
-        .prepare(
-          "UPDATE webhooks SET last_status = ?, last_error = ?, last_triggered_at = ? WHERE id = ?",
-        )
-        .bind(status, error, timestamp, webhookId)
-        .run();
+      await runSql(
+        "INSERT INTO webhook_deliveries (id, webhook_id, event, status, error) VALUES (?, ?, ?, ?, ?)",
+        crypto.randomUUID(),
+        webhookId,
+        event,
+        status,
+        error,
+      );
+      await runSql(
+        "UPDATE webhooks SET last_status = ?, last_error = ?, last_triggered_at = ? WHERE id = ?",
+        status,
+        error,
+        timestamp,
+        webhookId,
+      );
 
-      await db
-        .prepare(
-          `DELETE FROM webhook_deliveries
+      await runSql(
+        `DELETE FROM webhook_deliveries
            WHERE webhook_id = ?
              AND id NOT IN (
                SELECT id FROM webhook_deliveries
@@ -1742,28 +1687,26 @@ export function createContent(db: Database): Content {
                ORDER BY created_at DESC, id DESC
                LIMIT 20
              )`,
-        )
-        .bind(webhookId, webhookId)
-        .run();
+        webhookId,
+        webhookId,
+      );
     },
 
     async listWebhookDeliveries(webhookId) {
-      const { results } = await db
-        .prepare(
-          `SELECT id, event, status, error, created_at
+      const { results } = await allRows<{
+        id: string;
+        event: string;
+        status: number | null;
+        error: string | null;
+        created_at: string;
+      }>(
+        `SELECT id, event, status, error, created_at
            FROM webhook_deliveries
            WHERE webhook_id = ?
            ORDER BY created_at DESC, id DESC
            LIMIT 20`,
-        )
-        .bind(webhookId)
-        .all<{
-          id: string;
-          event: string;
-          status: number | null;
-          error: string | null;
-          created_at: string;
-        }>();
+        webhookId,
+      );
 
       return results.map(
         (row): WebhookDelivery => ({
@@ -1780,11 +1723,9 @@ export function createContent(db: Database): Content {
 
     // ── Categories ────────────────────────────────────────────────────────
     async listCategories() {
-      const { results } = await db
-        .prepare(
-          "SELECT id, slug, name, description, position, created_at FROM categories ORDER BY position ASC, name ASC",
-        )
-        .all<CategoryRow>();
+      const { results } = await allRows<CategoryRow>(
+        "SELECT id, slug, name, description, position, created_at FROM categories ORDER BY position ASC, name ASC",
+      );
       return results.map(toCategory);
     },
 
@@ -1794,22 +1735,18 @@ export function createContent(db: Database): Content {
     async createCategory(input) {
       const id = crypto.randomUUID();
       const slug = uniqueSlug(slugify(input.slug ?? input.name), await categorySlugs());
-      const { results } = await db
-        .prepare("SELECT COALESCE(MAX(position), -1) + 1 AS next FROM categories")
-        .all<{ next: number }>();
+      const { results } = await allRows<{ next: number }>(
+        "SELECT COALESCE(MAX(position), -1) + 1 AS next FROM categories",
+      );
 
-      await db
-        .prepare(
-          "INSERT INTO categories (id, slug, name, description, position) VALUES (?, ?, ?, ?, ?)",
-        )
-        .bind(
-          id,
-          slug,
-          input.name,
-          input.description?.trim() || null,
-          input.position ?? results[0]?.next ?? 0,
-        )
-        .run();
+      await runSql(
+        "INSERT INTO categories (id, slug, name, description, position) VALUES (?, ?, ?, ?, ?)",
+        id,
+        slug,
+        input.name,
+        input.description?.trim() || null,
+        input.position ?? results[0]?.next ?? 0,
+      );
 
       const category = await getCategoryById(id);
       if (!category) throw new Error(`Category not found after insert: ${id}`);
@@ -1849,10 +1786,7 @@ export function createContent(db: Database): Content {
 
       if (sets.length > 0) {
         values.push(id);
-        await db
-          .prepare(`UPDATE categories SET ${sets.join(", ")} WHERE id = ?`)
-          .bind(...values)
-          .run();
+        await runSql(`UPDATE categories SET ${sets.join(", ")} WHERE id = ?`, ...values);
       }
 
       if (slugRedirect) {
@@ -1865,22 +1799,16 @@ export function createContent(db: Database): Content {
     },
 
     async deleteCategory(id) {
-      await db
-        .prepare("UPDATE articles SET category_id = NULL WHERE category_id = ?")
-        .bind(id)
-        .run();
-      await db.prepare("DELETE FROM categories WHERE id = ?").bind(id).run();
+      await runSql("UPDATE articles SET category_id = NULL WHERE category_id = ?", id);
+      await runSql("DELETE FROM categories WHERE id = ?", id);
     },
 
     // ── Editorial series ──────────────────────────────────────────────────
     async listSeries() {
-      const { results } = await db
-        .prepare(
-          `SELECT id, slug, name, description, created_at, updated_at
+      const { results } =
+        await allRows<SeriesRow>(`SELECT id, slug, name, description, created_at, updated_at
            FROM series
-           ORDER BY name COLLATE NOCASE ASC`,
-        )
-        .all<SeriesRow>();
+           ORDER BY name COLLATE NOCASE ASC`);
 
       const summary = new Map<string, SeriesSummary>();
       for (const row of results) {
@@ -1892,22 +1820,18 @@ export function createContent(db: Database): Content {
         });
       }
 
-      const { results: articles } = await db
-        .prepare(
-          `SELECT id, slug, title, status, series_order, published_at, updated_at, series_id
+      const { results: articles } = await allRows<{
+        id: string;
+        slug: string;
+        title: string;
+        status: string;
+        series_order: number | null;
+        published_at: string | null;
+        updated_at: string;
+        series_id: string;
+      }>(`SELECT id, slug, title, status, series_order, published_at, updated_at, series_id
            FROM articles
-           WHERE series_id IS NOT NULL`,
-        )
-        .all<{
-          id: string;
-          slug: string;
-          title: string;
-          status: string;
-          series_order: number | null;
-          published_at: string | null;
-          updated_at: string;
-          series_id: string;
-        }>();
+           WHERE series_id IS NOT NULL`);
 
       const order = (a: SeriesArticle) =>
         [a.seriesOrder === null ? 1 : 0, a.seriesOrder ?? 0, a.publishedAt ?? "", a.title] as const;
@@ -1950,28 +1874,26 @@ export function createContent(db: Database): Content {
     getSeriesBySlug,
 
     async listPublishedBySeries(seriesId) {
-      const { results } = await db
-        .prepare(
-          `SELECT a.slug, a.title, a.description, a.noindex, a.published_at, a.updated_at, a.category_id,
+      const { results } = await allRows<{
+        slug: string;
+        title: string;
+        description: string;
+        noindex: number;
+        published_at: string | null;
+        updated_at: string;
+        category_id: string | null;
+        category_slug: string | null;
+        category_name: string | null;
+      }>(
+        `SELECT a.slug, a.title, a.description, a.noindex, a.published_at, a.updated_at, a.category_id,
                   c.slug AS category_slug, c.name AS category_name
            FROM articles a
            LEFT JOIN categories c ON c.id = a.category_id
            WHERE a.status = 'published' AND a.series_id = ?
            ORDER BY CASE WHEN a.series_order IS NULL THEN 1 ELSE 0 END,
                     a.series_order ASC, a.published_at ASC, a.title ASC`,
-        )
-        .bind(seriesId)
-        .all<{
-          slug: string;
-          title: string;
-          description: string;
-          noindex: number;
-          published_at: string | null;
-          updated_at: string;
-          category_id: string | null;
-          category_slug: string | null;
-          category_name: string | null;
-        }>();
+        seriesId,
+      );
 
       return results.map(
         (row): ArticleSummary => ({
@@ -1990,10 +1912,10 @@ export function createContent(db: Database): Content {
     },
 
     async getSeriesNavigation(articleId) {
-      const row = await db
-        .prepare("SELECT series_id, status FROM articles WHERE id = ?")
-        .bind(articleId)
-        .first<{ series_id: string | null; status: string }>();
+      const row = await firstRow<{ series_id: string | null; status: string }>(
+        "SELECT series_id, status FROM articles WHERE id = ?",
+        articleId,
+      );
       if (!row?.series_id) return null;
 
       const series = await getSeriesById(row.series_id);
@@ -2024,12 +1946,15 @@ export function createContent(db: Database): Content {
       const slug = uniqueSlug(slugify(input.slug ?? input.name), await seriesSlugs());
       const timestamp = now();
 
-      await db
-        .prepare(
-          "INSERT INTO series (id, slug, name, description, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
-        )
-        .bind(id, slug, input.name, input.description?.trim() || "", timestamp, timestamp)
-        .run();
+      await runSql(
+        "INSERT INTO series (id, slug, name, description, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+        id,
+        slug,
+        input.name,
+        input.description?.trim() || "",
+        timestamp,
+        timestamp,
+      );
 
       const series = await getSeriesById(id);
       if (!series) throw new Error(`Series not found after insert: ${id}`);
@@ -2066,10 +1991,7 @@ export function createContent(db: Database): Content {
       if (sets.length > 0) {
         sets.push("updated_at = ?");
         values.push(now(), id);
-        await db
-          .prepare(`UPDATE series SET ${sets.join(", ")} WHERE id = ?`)
-          .bind(...values)
-          .run();
+        await runSql(`UPDATE series SET ${sets.join(", ")} WHERE id = ?`, ...values);
       }
 
       if (slugRedirect) {
@@ -2082,29 +2004,29 @@ export function createContent(db: Database): Content {
     },
 
     async deleteSeries(id) {
-      await db
-        .prepare("UPDATE articles SET series_id = NULL, series_order = NULL WHERE series_id = ?")
-        .bind(id)
-        .run();
-      await db.prepare("DELETE FROM series WHERE id = ?").bind(id).run();
+      await runSql(
+        "UPDATE articles SET series_id = NULL, series_order = NULL WHERE series_id = ?",
+        id,
+      );
+      await runSql("DELETE FROM series WHERE id = ?", id);
     },
 
     async reorderSeries(seriesId, articleIds) {
       for (const [index, articleId] of articleIds.entries()) {
-        await db
-          .prepare("UPDATE articles SET series_order = ? WHERE id = ? AND series_id = ?")
-          .bind(index + 1, articleId, seriesId)
-          .run();
+        await runSql(
+          "UPDATE articles SET series_order = ? WHERE id = ? AND series_id = ?",
+          index + 1,
+          articleId,
+          seriesId,
+        );
       }
     },
 
     // ── MDX snippets ──────────────────────────────────────────────────────
     async listSnippets() {
-      const { results } = await db
-        .prepare(
-          "SELECT id, name, body_mdx, created_at, updated_at FROM snippets ORDER BY name COLLATE NOCASE ASC",
-        )
-        .all<SnippetRow>();
+      const { results } = await allRows<SnippetRow>(
+        "SELECT id, name, body_mdx, created_at, updated_at FROM snippets ORDER BY name COLLATE NOCASE ASC",
+      );
       return results.map(toSnippet);
     },
 
@@ -2112,10 +2034,12 @@ export function createContent(db: Database): Content {
 
     async createSnippet(input) {
       const id = crypto.randomUUID();
-      await db
-        .prepare("INSERT INTO snippets (id, name, body_mdx) VALUES (?, ?, ?)")
-        .bind(id, input.name.trim(), input.bodyMdx ?? "")
-        .run();
+      await runSql(
+        "INSERT INTO snippets (id, name, body_mdx) VALUES (?, ?, ?)",
+        id,
+        input.name.trim(),
+        input.bodyMdx ?? "",
+      );
 
       const snippet = await getSnippetById(id);
       if (!snippet) throw new Error(`Snippet not found after insert: ${id}`);
@@ -2137,10 +2061,7 @@ export function createContent(db: Database): Content {
       if (sets.length > 0) {
         sets.push("updated_at = ?");
         values.push(now(), id);
-        await db
-          .prepare(`UPDATE snippets SET ${sets.join(", ")} WHERE id = ?`)
-          .bind(...values)
-          .run();
+        await runSql(`UPDATE snippets SET ${sets.join(", ")} WHERE id = ?`, ...values);
       }
 
       const snippet = await getSnippetById(id);
@@ -2149,23 +2070,21 @@ export function createContent(db: Database): Content {
     },
 
     async deleteSnippet(id) {
-      await db.prepare("DELETE FROM snippets WHERE id = ?").bind(id).run();
+      await runSql("DELETE FROM snippets WHERE id = ?", id);
     },
 
     // ── JSON documents ────────────────────────────────────────────────────
     async listDocuments() {
-      const { results } = await db
-        .prepare(
-          "SELECT id, slug, title, status, published_at, updated_at FROM documents ORDER BY updated_at DESC",
-        )
-        .all<{
-          id: string;
-          slug: string;
-          title: string;
-          status: string;
-          published_at: string | null;
-          updated_at: string;
-        }>();
+      const { results } = await allRows<{
+        id: string;
+        slug: string;
+        title: string;
+        status: string;
+        published_at: string | null;
+        updated_at: string;
+      }>(
+        "SELECT id, slug, title, status, published_at, updated_at FROM documents ORDER BY updated_at DESC",
+      );
 
       return results.map(
         (row): AdminDocumentSummary => ({
@@ -2180,21 +2099,19 @@ export function createContent(db: Database): Content {
     },
 
     async listFullDocuments() {
-      const { results } = await db
-        .prepare(`SELECT ${DOCUMENT_COLUMNS} FROM documents ORDER BY updated_at DESC`)
-        .all<DocumentRow>();
+      const { results } = await allRows<DocumentRow>(
+        `SELECT ${DOCUMENT_COLUMNS} FROM documents ORDER BY updated_at DESC`,
+      );
       return results.map(toDocument);
     },
 
     getDocumentById,
 
     async getPublishedDocumentBySlug(slug) {
-      const row = await db
-        .prepare(
-          `SELECT ${DOCUMENT_COLUMNS} FROM documents WHERE slug = ? AND status = 'published'`,
-        )
-        .bind(slug)
-        .first<DocumentRow>();
+      const row = await firstRow<DocumentRow>(
+        `SELECT ${DOCUMENT_COLUMNS} FROM documents WHERE slug = ? AND status = 'published'`,
+        slug,
+      );
       return row ? toDocument(row) : null;
     },
 
@@ -2204,12 +2121,15 @@ export function createContent(db: Database): Content {
       const slug = uniqueSlug(base, await documentSlugs());
       const title = input.title?.trim() || titleFromJson(input.bodyJson, slug);
 
-      await db
-        .prepare(
-          "INSERT INTO documents (id, slug, title, description, body_json, status, published_at) VALUES (?, ?, ?, ?, ?, 'published', ?)",
-        )
-        .bind(id, slug, title, input.description ?? "", input.bodyJson, now())
-        .run();
+      await runSql(
+        "INSERT INTO documents (id, slug, title, description, body_json, status, published_at) VALUES (?, ?, ?, ?, ?, 'published', ?)",
+        id,
+        slug,
+        title,
+        input.description ?? "",
+        input.bodyJson,
+        now(),
+      );
 
       const document = await getDocumentById(id);
       if (!document) throw new Error(`Document not found after insert: ${id}`);
@@ -2244,10 +2164,10 @@ export function createContent(db: Database): Content {
 
       if (expectedRev !== undefined) {
         values.push(id, expectedRev);
-        const result = (await db
-          .prepare(`UPDATE documents SET ${sets.join(", ")} WHERE id = ? AND rev = ?`)
-          .bind(...values)
-          .run()) as { meta?: { changes?: number } };
+        const result = (await runSql(
+          `UPDATE documents SET ${sets.join(", ")} WHERE id = ? AND rev = ?`,
+          ...values,
+        )) as { meta?: { changes?: number } };
 
         if (result.meta?.changes === 0) {
           const current = await getDocumentById(id);
@@ -2256,10 +2176,7 @@ export function createContent(db: Database): Content {
         }
       } else {
         values.push(id);
-        await db
-          .prepare(`UPDATE documents SET ${sets.join(", ")} WHERE id = ?`)
-          .bind(...values)
-          .run();
+        await runSql(`UPDATE documents SET ${sets.join(", ")} WHERE id = ?`, ...values);
       }
 
       const document = await getDocumentById(id);
@@ -2270,17 +2187,18 @@ export function createContent(db: Database): Content {
     async setDocumentStatus(id, status) {
       if (status === "published") {
         const timestamp = now();
-        await db
-          .prepare(
-            "UPDATE documents SET status = 'published', published_at = COALESCE(published_at, ?), updated_at = ? WHERE id = ?",
-          )
-          .bind(timestamp, timestamp, id)
-          .run();
+        await runSql(
+          "UPDATE documents SET status = 'published', published_at = COALESCE(published_at, ?), updated_at = ? WHERE id = ?",
+          timestamp,
+          timestamp,
+          id,
+        );
       } else {
-        await db
-          .prepare("UPDATE documents SET status = 'draft', updated_at = ? WHERE id = ?")
-          .bind(now(), id)
-          .run();
+        await runSql(
+          "UPDATE documents SET status = 'draft', updated_at = ? WHERE id = ?",
+          now(),
+          id,
+        );
       }
 
       const document = await getDocumentById(id);
