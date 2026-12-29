@@ -52,9 +52,19 @@ bun run deploy       # guarded deploy + verify
 migrations before uploading. It reads the canonical URL from `/admin/site/` and
 verifies it after the deploy.
 
-Or use Cloudflare Workers Builds: build command `bun run build:site`, build
-variable `BUN_VERSION=latest`. The site goes live, empty of articles. A custom
-domain is attached from the dashboard (Worker → Custom Domains).
+Or use Cloudflare Workers Builds with the template config kept generic:
+
+- Build command: `bun run build:cloudflare`
+- Deploy command: `bunx wrangler deploy --config apps/site/dist/server/wrangler.json`
+- Build variables: `BUN_VERSION=latest`, `CLOUDFLARE_WORKER_NAME` (your Worker
+  name), `CLOUDFLARE_D1_DATABASE_ID` (your real D1 id), and optionally
+  `CLOUDFLARE_D1_DATABASE_NAME` / `CLOUDFLARE_R2_BUCKET`
+
+The build generates the gitignored `apps/site/wrangler.cloudflare.jsonc` from
+those variables, so no ids or Worker name go into Git. The site goes live,
+empty of articles. A custom domain is attached from the dashboard (Worker →
+Custom Domains). Apply pending D1 migrations before pushing a schema-dependent
+change.
 
 ## 5. Run the admin
 

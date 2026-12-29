@@ -24,6 +24,7 @@
     "upgrade": "bun scripts/upgrade.ts --check",
     "build": "bun run build:site",
     "build:site": "bun run --filter @pzz-cms/site build",
+    "build:cloudflare": "bun scripts/cloudflare-build.ts",
     "build:cms": "bun run --filter @pzz-cms/cms build",
     "deploy": "bun scripts/deploy.ts",
     "deploy:dry": "bun scripts/deploy.ts --dry-run",

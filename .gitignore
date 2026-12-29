@@ -8,9 +8,10 @@ dist/
 # Cloudflare
 .wrangler/
 
-# Local CMS config with real ids (never committed)
+# Local configs with real ids (never committed)
 apps/cms/wrangler.local.jsonc
 apps/site/wrangler.local.jsonc
+apps/site/wrangler.cloudflare.jsonc
 wrangler.deploy.jsonc
 
 # Env and secrets
