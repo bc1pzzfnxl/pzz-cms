@@ -58,6 +58,7 @@ pzz-cms/
 | Command                        | Effect                                                             |
 | ------------------------------ | ------------------------------------------------------------------ |
 | `bun run build:site`           | Builds the site app only — the only deployable build               |
+| `bun run build:cloudflare`     | Site build for Workers Builds, config generated from build vars    |
 | `bun run build:cms`            | Builds the CMS app (verification only, never deployed)             |
 | `bun run dev`                  | Starts the site and the local admin on one local D1/R2             |
 | `bun run dev:cms`              | Starts the local admin only, against local D1/R2                   |

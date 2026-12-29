@@ -130,6 +130,7 @@ Step-by-step, from an empty Cloudflare account to a live blog: [`docs/getting-st
 | `bun run doctor`                     | Preflight; `-- --remote` checks login, D1, R2, migrations and identity   |
 | `bun run upgrade`                    | Diff this deployment against the upstream template                       |
 | `bun run build:site`                 | The only deployable build                                                |
+| `bun run build:cloudflare`           | Site build for Workers Builds, config generated from build variables     |
 | `bun run build:cms`                  | Admin build, verification only                                           |
 | `bun run check`                      | Biome + typecheck (both apps) + Vitest                                   |
 | `bun run e2e`                        | Playwright end-to-end (workers booted)                                   |
@@ -156,7 +157,23 @@ Worker name, `example.com` canonicals, and pending remote migrations before
 uploading anything. It reads the canonical URL from `/admin/site/` and verifies
 that URL after the deploy. See [`docs/adr/0018-guarded-deploy.md`](./docs/adr/0018-guarded-deploy.md).
 
-Workers Builds users: set the build command to `bun run build:site` and the `BUN_VERSION` variable to `latest`.
+### Cloudflare Workers Builds
+
+For Cloudflare's Git integration, keep the committed Wrangler config generic and
+pass deployment values as build variables:
+
+- Build command: `bun run build:cloudflare`
+- Deploy command: `bunx wrangler deploy --config apps/site/dist/server/wrangler.json`
+- Build variables:
+  - `BUN_VERSION=latest`
+  - `CLOUDFLARE_WORKER_NAME` (required; the Worker name)
+  - `CLOUDFLARE_D1_DATABASE_ID` (required; the real D1 database id)
+  - `CLOUDFLARE_D1_DATABASE_NAME` (optional; defaults to `pzz-cms`)
+  - `CLOUDFLARE_R2_BUCKET` (optional; defaults to `pzz-cms-media`)
+
+`build:cloudflare` writes the gitignored `apps/site/wrangler.cloudflare.jsonc`
+from those variables, then runs `build:site`. No real ids or Worker name are
+committed. Apply pending D1 migrations before pushing a schema-dependent change.
 
 ## Cost control
 

@@ -126,10 +126,15 @@ above).
    Single-repo: merge `upstream/main` and keep the local files (see above).
 4. Check the deployment diff: it must not contain `site.ts`, Wrangler config,
    secrets, content or generated assets.
-5. Run `bun run check` and `bun run build:site` in the deployment, push, let
-   Workers Builds pass, then deploy.
+5. Run `bun run check` and `bun run build:site` in the deployment, push, and
+   let Workers Builds pass. The Workers Builds build command is
+   `bun run build:cloudflare`, the deploy command is
+   `bunx wrangler deploy --config apps/site/dist/server/wrangler.json`, and
+   the real Worker name and D1 id come from build variables (see the README).
+   The generated `apps/site/wrangler.cloudflare.jsonc` stays gitignored.
 6. Deploy with the deployment's own `apps/site/wrangler.jsonc` (real IDs,
-   gitignored); never commit it.
+   gitignored) or through the Workers Builds deploy command; never commit the
+   real config.
 
 ## Content mirror
 
